@@ -64,6 +64,8 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 #tip i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px}
 .foot{color:var(--muted);font-size:14px;margin:0}
 .sub{margin:0;color:var(--muted);font-size:14px}
+.intro{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--yellow);border-radius:4px;padding:14px 18px;margin:0 0 16px}
+.intro p{margin:0;font-size:17px;line-height:1.5;color:var(--fg)}
 .sm{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
 .tile{border:1px solid var(--rule);border-radius:2px;padding:8px 8px 4px;cursor:pointer;background:var(--surface);min-width:0;text-align:left;font:inherit;color:inherit;display:flex;flex-direction:column;gap:2px}
 .tile:hover,.tile:focus-visible{border-color:var(--navy)}
@@ -78,9 +80,11 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 .crow{display:grid;grid-template-columns:130px 1fr 1fr 230px;align-items:center;gap:0;min-height:24px;cursor:pointer;border-radius:2px}
 .crow:hover{background:var(--grid)}
 .crow .cn{font:700 14px var(--body);padding-left:4px}
-.crow .neg{display:flex;justify-content:flex-end;gap:1px;padding-right:3px;border-right:2px solid var(--fg);min-height:20px;align-items:center;flex-wrap:wrap}
-.crow .pos{display:flex;justify-content:flex-start;gap:1px;padding-left:3px;min-height:20px;align-items:center;flex-wrap:wrap}
-.crow i{display:inline-block;width:9px;height:16px;border-radius:1px}
+.crow .neg{display:flex;justify-content:flex-end;gap:0;padding-right:3px;border-right:2px solid var(--fg);min-height:20px;align-items:center;flex-wrap:wrap}
+.crow .pos{display:flex;justify-content:flex-start;gap:0;padding-left:3px;min-height:20px;align-items:center;flex-wrap:wrap}
+/* one block per seat: 8px colour + 2px white separator (a 1px gap disappears at some zoom levels) */
+.crow i{display:inline-block;flex:none;width:10px;height:16px;border-right:2px solid var(--surface);background-clip:padding-box;border-radius:1px}
+.crow:hover i{border-right-color:var(--grid)}
 .crow .sum{font:600 13px var(--body);color:var(--muted);padding-left:8px;line-height:1.2}
 .crow.flat .sum{font-style:italic}
 .chgaxis{display:grid;grid-template-columns:130px 1fr 1fr 230px;font:700 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -107,9 +111,11 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 .grp{display:flex;flex-direction:column;gap:3px}
 .grp .gn{font:700 16px var(--display);color:var(--fg)}
 .grp .line{display:flex;align-items:center;gap:8px}
-.grp .segs{display:flex;height:30px;gap:1px;min-width:0}
-.grp .seg{min-width:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;font:600 12px var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px;cursor:default}
-.grp .seg span{overflow:hidden;text-overflow:ellipsis}
+.grp .segs{display:flex;height:30px;gap:0;min-width:0}
+/* one segment per party, widths strictly proportional to seats; 2px white separator (1px gaps vanish at some zoom levels) */
+.grp .seg{box-sizing:border-box;flex-basis:0;min-width:3px;border-right:2px solid var(--surface);background-clip:padding-box;display:flex;align-items:center;justify-content:center;font:600 12px var(--body);white-space:nowrap;overflow:hidden;padding:0;cursor:default}
+.grp .seg:last-child{border-right:0}
+.grp .seg span{overflow:hidden;text-overflow:ellipsis;padding:0 3px}
 .grp .tot{font:700 13px var(--body);color:var(--fg);font-variant-numeric:tabular-nums}
 .brk .empty{color:var(--muted);margin:0}
 .mini{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font:700 14px var(--body);letter-spacing:.04em;text-transform:none}
@@ -124,6 +130,11 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
 <div class="wrap">
   <p class="note" id="issues" hidden></p>
+
+  <!-- INTRODUCTION: edit the text between <p> and </p> -->
+  <section class="intro">
+    <p>Our monthly projection estimates how the 720 seats of the European Parliament would be shared out if an election were held today, based on the latest national polls in all 27 member states. Use the slider to go back in time, explore each country's seats on the map, and see which national parties sit behind every group.</p>
+  </section>
 
   <div class="ctl">
     <h2>Month</h2>
@@ -159,7 +170,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <section class="panel" aria-labelledby="h-sm">
     <h2 id="h-sm">Each country over time</h2>
-    <p class="sub">Seats by group, July 2024 to September 2026, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
+    <p class="sub">Seats by group, <span id="smfrom"></span> to <span id="smto"></span>, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
     <div class="sm" id="sm"></div>
   </section>
 
@@ -176,6 +187,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
   </section>
 
   <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "Not yet assigned" covers new parties not attributed to a group. Projections, not results.</p>
+__HISTORY__
 </div>
 <div id="tip" hidden></div>
 
@@ -268,18 +280,31 @@ selEl.addEventListener("change", ()=>select(selEl.value,false));
 document.querySelector('[aria-labelledby="h-cty"]').id = "parties";
 const short = mo => mo.slice(0,3) + "<br>" + mo.slice(-2);
 function table(){
-  const rows = P.filter(p=>p.c===sel);
-  const last = p => { for(let j=MONTHS.length-1;j>=0;j--) if(p.s[j]) return [j,p.s[j]]; return [-1,null]; };
-  rows.sort((a,b)=>{ const A=last(a), B=last(b); return (B[0]-A[0]) || ((B[1]?B[1][1]:0)-(A[1]?A[1][1]:0)); });
-  let h = `<thead><tr><th class="pn">Party</th>${MONTHS.map((mo,j)=>`<th class="${j===m?"cur":""}">${short(mo)}</th>`).join("")}</tr></thead><tbody>`;
-  rows.forEach(p=>{
-    const groups = [...new Set(p.s.filter(Boolean).map(x=>x[0]))];
-    const sub = [groups.map(gname).join(" → "), ...p.prev].filter(Boolean).join(" · ");
-    h += `<tr><td class="pn">${esc(p.n)}<small>${esc(sub)}</small></td>` + p.s.map((x,j)=> x
-      ? `<td class="${j===m?"cur":""}" style="background:${col(x[0])};color:${ink(col(x[0]))}" title="${esc(p.n)} · ${esc(MONTHS[j])}: ${x[1]} (${esc(gname(x[0]))})">${x[1]}</td>`
-      : `<td class="e${j===m?" cur":""}"></td>`).join("") + `</tr>`;
+  // merge a party's records (one per group) back into one row; a month split across groups shows both colours
+  const byName = new Map();
+  P.filter(p=>p.c===sel).forEach(p=>{
+    if(!byName.has(p.n)) byName.set(p.n, {n:p.n, prev:[], cells:MONTHS.map(()=>[])});
+    const R0 = byName.get(p.n); p.prev.forEach(x=>{ if(!R0.prev.includes(x)) R0.prev.push(x); });
+    p.s.forEach((x,j)=>{ if(x) R0.cells[j].push(x); });
   });
-  h += `<tr class="tot"><td class="pn">Total</td>${MONTHS.map((_,j)=>`<td class="${j===m?"cur":""}">${rows.reduce((a,p)=>a+(p.s[j]?p.s[j][1]:0),0)}</td>`).join("")}</tr></tbody>`;
+  const rows = [...byName.values()];
+  const sum = c => c.reduce((a,x)=>a+x[1],0);
+  const last = r => { for(let j=MONTHS.length-1;j>=0;j--) if(r.cells[j].length) return [j,sum(r.cells[j])]; return [-1,0]; };
+  rows.sort((a,b)=>{ const A=last(a), B=last(b); return (B[0]-A[0]) || (B[1]-A[1]); });
+  let h = `<thead><tr><th class="pn">Party</th>${MONTHS.map((mo,j)=>`<th class="${j===m?"cur":""}">${short(mo)}</th>`).join("")}</tr></thead><tbody>`;
+  rows.forEach(r=>{
+    const groups = [...new Set(r.cells.flat().map(x=>x[0]))];
+    const sub = [groups.map(gname).join(" → "), ...r.prev].filter(Boolean).join(" · ");
+    h += `<tr><td class="pn">${esc(r.n)}<small>${esc(sub)}</small></td>` + r.cells.map((c,j)=>{
+      if(!c.length) return `<td class="e${j===m?" cur":""}"></td>`;
+      const cs = c.slice().sort((a,b)=>b[1]-a[1]), tot = sum(cs), main = col(cs[0][0]);
+      let bg = main;
+      if(cs.length>1){ let acc=0; bg = "linear-gradient(90deg," + cs.map(x=>{ const a=acc/tot*100; acc+=x[1]; return `${col(x[0])} ${a.toFixed(0)}% ${(acc/tot*100).toFixed(0)}%`; }).join(",") + ")"; }
+      const tt = `${r.n} · ${MONTHS[j]}: ` + cs.map(x=>`${x[1]} ${gname(x[0])}`).join(" + ");
+      return `<td class="${j===m?"cur":""}" style="background:${bg};color:${ink(main)}" title="${esc(tt)}">${tot}</td>`;
+    }).join("") + `</tr>`;
+  });
+  h += `<tr class="tot"><td class="pn">Total</td>${MONTHS.map((_,j)=>`<td class="${j===m?"cur":""}">${rows.reduce((a,r)=>a+sum(r.cells[j]),0)}</td>`).join("")}</tr></tbody>`;
   document.getElementById("tbl").innerHTML = h;
   document.getElementById("h-cty").textContent = `Parties · ${sel}`;
 }
@@ -298,6 +323,11 @@ const tiles = countries.map(c=>{
   return {c, tot, max: Math.max(...tot.map(t=>t.reduce((a,b)=>a+b,0)))};
 }).sort((a,b)=>b.max-a.max || a.c.localeCompare(b.c));
 const smEl = document.getElementById("sm");
+// "Nov 2026" -> "Nov 26" for the axis labels; the description names the full first and last month
+const smShort = (mo) => mo.replace(/ (\d\d)(\d\d)$/, ' $2');
+const SM_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const smLong = (mo) => { const [a, y] = mo.split(' '); const i = SM_LONG.findIndex((n) => n.startsWith(a)); return (i >= 0 ? SM_LONG[i] : a) + ' ' + y; };
+document.getElementById('smfrom').textContent = smLong(MONTHS[0]); document.getElementById("smto").textContent = smLong(MONTHS.at(-1));
 function smallMultiples(){
   const X = j => SW*j/(MONTHS.length-1);
   smEl.innerHTML = tiles.map(T=>{
@@ -315,7 +345,7 @@ function smallMultiples(){
     return `<button type="button" class="tile${T.c===sel?" sel":""}" data-c="${esc(T.c)}"><span class="tn">${esc(T.c)}<span>${now} seats</span></span>
       <svg viewBox="0 -2 ${SW} ${SH+14}" aria-hidden="true">${paths}
       <line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--surface)" stroke-width="2.5"/><line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--fg)" stroke-width="1" stroke-dasharray="3 2"/>
-      <text x="0" y="${SH+11}">Jul 24</text><text x="${SW}" y="${SH+11}" text-anchor="end">Sep 26</text></svg></button>`;
+      <text x="0" y="${SH+11}">${smShort(MONTHS[0])}</text><text x="${SW}" y="${SH+11}" text-anchor="end">${smShort(MONTHS.at(-1))}</text></svg></button>`;
   }).join("");
 }
 smEl.addEventListener("click", e=>{ const b=e.target.closest(".tile"); if(b) select(b.dataset.c, true); });
