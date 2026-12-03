@@ -1,5 +1,4 @@
-
-  <!-- ===== Projection history (replaces the Datawrapper charts on the WordPress page) ===== -->
+<!-- ===== Projection history (replaces the Datawrapper charts on the WordPress page) ===== -->
   <style>
 /* ===== Projection history (formerly Datawrapper): seats over time, lead, majority options, accuracy ===== */
 #eh{display:flex;flex-direction:column;gap:22px}
@@ -69,7 +68,7 @@
     <div class="card">
       <div class="eh-ctl">
         <select id="l-a" aria-label="Group"></select><span class="eh-lbl">over</span><select id="l-b" aria-label="Compared with"></select>
-        <span class="eh-seg" id="l-pre"><button data-a="EPP" data-b="S&amp;D">EPP over S&amp;D</button><button data-a="S&amp;D" data-b="PfE">S&amp;D over PfE</button><button data-a="PfE" data-b="ECR">PfE over ECR</button></span>
+        <span class="eh-seg" id="l-pre"><button data-a="EPP" data-b="S&amp;D">Centre-right EPP over Centre-left S&amp;D</button><button data-a="S&amp;D" data-b="PfE">Centre-left S&amp;D over Right-wing PfE</button><button data-a="PfE" data-b="ECR">Right-wing PfE over National-conservative ECR</button></span>
         <span class="eh-seg" id="l-period"><button data-v="term" aria-pressed="false">2024–2029</button><button data-v="all" aria-pressed="true">All time</button></span>
       </div>
       <div class="eh-chart" id="c-lead"></div>
@@ -112,12 +111,12 @@ const GROUPS = [ // key, label, colour, header pattern in the sheets
   ["ECR", "National-conservative ECR", "#0000FF", /national-?conserv|\becr\b/i],
   ["EFDD", "Populist EFDD", "#B5179E", /populist|efdd/i],
   ["EPP", "Centre-right EPP", "#3399FF", /centre-?right|\bepp\b/i],
-  ["RE", "Liberal Renew Europe", "#FFD700", /liberal|renew|alde/i],
+  ["RE", "Liberal RE", "#FFD700", /liberal|renew|alde/i],
   ["NI", "Non-Inscrits", "#888780", /non[- ]?inscrits|^ni$/i],
-  ["unaffiliated", "Unaffiliated", "#c4c4c4", /unaffiliated/i],
+  ["unaffiliated", "unaffiliated", "#c4c4c4", /unaffiliated/i],
   ["S&D", "Centre-left S&D", "#FF0000", /centre-?left|s&d/i],
-  ["G/EFA", "Greens/EFA", "#009900", /greens|efa/i],
-  ["LEFT", "Left", "#990000", /\bleft group|gue|^left/i],
+  ["G/EFA", "Green G/EFA", "#009900", /greens|efa/i],
+  ["LEFT", "Left-wing LEFT", "#990000", /\bleft group|gue|^left/i],
 ];
 // Projection accuracy, 2024 (last projection vs preliminary final result). Replace each "?" with the group key
 // (EPP, S&D, ECR, RE, PfE, ESN, G/EFA, LEFT, NI, EFDD …). The section stays hidden until all rows have a key.
@@ -240,15 +239,15 @@ function drawSeats() {
   document.getElementById("s-chips").innerHTML = keys.map((k) => `<button class="eh-chip" data-k="${esc(k)}" aria-pressed="${!S.off.has(k)}" style="--c:${G[k].c}"><i></i>${esc(G[k].l)}</button>`).join("");
   const share = S.measure === "share" && SHARE;
   lineChart(document.getElementById("c-seats"), { dates: rows.map((r) => r.t),
-    series: keys.filter((k) => !S.off.has(k)).map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : k, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
+    series: keys.filter((k) => !S.off.has(k)).map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : G[k].l, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
     yFmt: share ? (v) => v + "%" : (v) => v, rightPad: 110 });
 }
 function drawLead() {
   const rows = SEATS.rows.filter(inPeriod(S.lead.period)), cols = groupCols(SEATS.head), { a, b } = S.lead;
   const vals = rows.map((r) => { const x = num(r.v[cols[a]]), y = num(r.v[cols[b]]); return x == null || y == null ? null : x - y; });
-  lineChart(document.getElementById("c-lead"), { dates: rows.map((r) => r.t), series: [], area: { values: vals, colorA: G[a].c, colorB: G[b].c, label: `${a} − ${b}` }, yFmt: (v) => (v > 0 ? "+" : "") + v, height: 300 });
+  lineChart(document.getElementById("c-lead"), { dates: rows.map((r) => r.t), series: [], area: { values: vals, colorA: G[a].c, colorB: G[b].c, label: `${G[a].l} − ${G[b].l}` }, yFmt: (v) => (v > 0 ? "+" : "") + v, height: 300 });
   const last = vals.filter((v) => v != null).slice(-1)[0];
-  document.getElementById("l-note").textContent = last == null ? "" : `Latest projection: ${a} ${last >= 0 ? "leads" : "trails"} ${b} by ${Math.abs(last)} seats. Above the line: ${a} ahead; below: ${b} ahead.`;
+  document.getElementById("l-note").textContent = last == null ? "" : `Latest projection: ${G[a].l} ${last >= 0 ? "leads" : "trails"} ${G[b].l} by ${Math.abs(last)} seats. Above the line: ${G[a].l} ahead; below: ${G[b].l} ahead.`;
 }
 const COAL_COLORS = ["#2A9D8F", "#E9C46A", "#F4A261", "#264653", "#3399FF", "#70463A", "#C8202F", "#6A4C93", "#000000", "#0F7591", "#B5179E"];
 function coalitionMembers(name) { return name.split(/[-–+]/).map((p) => { const t = p.trim(); const g = GROUPS.find(([k, l, c, re]) => re.test(t) || k.toLowerCase() === t.toLowerCase() || (t === "RE" && k === "RE")); return g ? g[0] : null; }).filter(Boolean); }
@@ -275,7 +274,7 @@ function drawMaj() {
         <span class="eh-ctrack"><span class="eh-cfill" style="display:block;width:${v / top * 100}%;background:${s.color}"></span><span class="eh-cmaj" style="left:${m / top * 100}%"></span></span>
         <span class="eh-v">${v}</span><span class="eh-ok ${v >= m ? "yes" : "no"}">${v >= m ? "Majority" : (m - v) + " short"}</span></div>`; }).join("");
   const keys = GROUPS.map((g) => g[0]).filter((k) => k in cols && k !== "unaffiliated" && k !== "NI" && rows.some((r) => num(r.v[cols[k]])));
-  document.getElementById("m-custom").innerHTML = `<span class="eh-lbl">Build your own:</span>` + keys.map((k) => `<label><input type="checkbox" value="${esc(k)}" ${S.maj.custom.has(k) ? "checked" : ""}><span style="color:${G[k].c === "#FFD700" ? "#9a8000" : G[k].c}">${esc(k)}</span></label>`).join("");
+  document.getElementById("m-custom").innerHTML = `<span class="eh-lbl">Build your own:</span>` + keys.map((k) => `<label><input type="checkbox" value="${esc(k)}" ${S.maj.custom.has(k) ? "checked" : ""}><span style="color:${G[k].c === "#FFD700" ? "#9a8000" : G[k].c}">${esc(G[k].l)}</span></label>`).join("");
 }
 function drawAccuracy() {
   const t = document.getElementById("eh-acc");
