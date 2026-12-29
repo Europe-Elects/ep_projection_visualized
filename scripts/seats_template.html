@@ -170,7 +170,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <section class="panel" aria-labelledby="h-sm">
     <h2 id="h-sm">Each country over time</h2>
-    <p class="sub">Seats by group, July 2024 to September 2026, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
+    <p class="sub">Seats by group, <span id="sm-range">July 2024 to the latest month</span>, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
     <div class="sm" id="sm"></div>
   </section>
 
@@ -208,6 +208,10 @@ const gname = g => (G[GI[g]]||[g,g])[1];
 const ink = hex => { const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 150 ? "#14213d" : "#ffffff"; };
 const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let m = MONTHS.length-1, sel = "Germany", timer = null;
+// First and last month of the data, for labels that would otherwise go stale ("Dec 2026" → "Dec 26" / "December 2026").
+const shortMo = mo => String(mo).replace(/^(\w{3})\w* (\d{2})(\d{2})$/, "$1 $3");
+const longMo = mo => { const d = new Date(String(mo).replace(/^(\w{3})\w* (\d{4})$/, "1 $1 $2")); return isNaN(d) ? mo : d.toLocaleDateString("en-GB", { month: "long", year: "numeric" }); };
+{ const r = document.getElementById("sm-range"); if (r && MONTHS.length) r.textContent = `${longMo(MONTHS[0])} to ${longMo(MONTHS[MONTHS.length-1])}`; }
 
 if(ISSUES.length){
   const el = document.getElementById("issues");
@@ -341,7 +345,7 @@ function smallMultiples(){
     return `<button type="button" class="tile${T.c===sel?" sel":""}" data-c="${esc(T.c)}"><span class="tn">${esc(T.c)}<span>${now} seats</span></span>
       <svg viewBox="0 -2 ${SW} ${SH+14}" aria-hidden="true">${paths}
       <line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--surface)" stroke-width="2.5"/><line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--fg)" stroke-width="1" stroke-dasharray="3 2"/>
-      <text x="0" y="${SH+11}">Jul 24</text><text x="${SW}" y="${SH+11}" text-anchor="end">Sep 26</text></svg></button>`;
+      <text x="0" y="${SH+11}">${esc(shortMo(MONTHS[0]))}</text><text x="${SW}" y="${SH+11}" text-anchor="end">${esc(shortMo(MONTHS[MONTHS.length-1]))}</text></svg></button>`;
   }).join("");
 }
 smEl.addEventListener("click", e=>{ const b=e.target.closest(".tile"); if(b) select(b.dataset.c, true); });
