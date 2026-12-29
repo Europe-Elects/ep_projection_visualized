@@ -56,6 +56,7 @@
       <div class="eh-ctl">
         <span class="eh-seg" id="s-period"><button data-v="term" aria-pressed="true">2024–2029 term</button><button data-v="all" aria-pressed="false">All time</button></span>
         <span class="eh-seg" id="s-measure"><button data-v="seats" aria-pressed="true">Seats</button><button data-v="share" aria-pressed="false">Share of seats</button><button data-v="vote" aria-pressed="false">Popular vote</button></span>
+        <span class="eh-seg" id="s-style"><button data-v="lines" aria-pressed="true">Lines</button><button data-v="stack" aria-pressed="false">Stacked</button></span>
       </div>
       <div class="eh-chips" id="s-chips"></div>
       <div class="eh-chart" id="c-seats"><div class="eh-status">Loading the projection history…</div></div>
@@ -70,6 +71,7 @@
         <select id="l-a" aria-label="Group"></select><span class="eh-lbl">over</span><select id="l-b" aria-label="Compared with"></select>
         <span class="eh-seg" id="l-pre"><button data-a="EPP" data-b="S&amp;D">Centre-right EPP over Centre-left S&amp;D</button><button data-a="S&amp;D" data-b="PfE">Centre-left S&amp;D over Right-wing PfE</button><button data-a="PfE" data-b="ECR">Right-wing PfE over National-conservative ECR</button></span>
         <span class="eh-seg" id="l-period"><button data-v="term" aria-pressed="false">2024–2029</button><button data-v="all" aria-pressed="true">All time</button></span>
+        <span class="eh-seg" id="l-measure"><button data-v="seats" aria-pressed="true">Seats</button><button data-v="share" aria-pressed="false">Share of seats</button><button data-v="vote" aria-pressed="false">Popular vote</button></span>
       </div>
       <div class="eh-chart" id="c-lead"></div>
       <p class="eh-note" id="l-note"></p>
@@ -172,7 +174,7 @@ function groupCols(head) {
 
 /* ======================= Chart ======================= */
 // Line chart with hover tooltip, end labels and optional reference lines. series: [{key,label,color,values:[n|null]}], dates: [Date]
-function lineChart(host, { dates, series, yFmt = (v) => v, yMin, hline, area, height = 400, rightPad = 150 }) {
+function lineChart(host, { dates, series, yFmt = (v) => v, yMin, yMax, hline, area, stack, height = 400, rightPad = 150 }) {
   host.innerHTML = "";
   const W = Math.max(320, host.clientWidth || 900), small = W < 560;
   // Right margin fits the longest end label.
@@ -181,9 +183,11 @@ function lineChart(host, { dates, series, yFmt = (v) => v, yMin, hline, area, he
   const H = small ? 300 : height, m = { l: 40, r: area ? 16 : Math.min(small ? 110 : 280, Math.max(40, Math.ceil(lw) + 18)), t: 12, b: 26 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const t0 = dates[0].getTime(), t1 = dates[dates.length - 1].getTime();
-  const vals = series.flatMap((s) => s.values.filter((v) => v != null)).concat(hline ? hline.values.filter((v) => v != null) : []).concat(area ? area.values.filter((v) => v != null) : []);
+  // Stacked: each series is a band from the sum of the ones before it (missing values count as 0).
+  const STK = stack ? (() => { let base = dates.map(() => 0); return series.map((s) => { const b0 = base, top = base.map((b, i) => b + (s.values[i] || 0)); base = top; return { s, b0, top }; }); })() : null;
+  const vals = (STK ? STK.flatMap((o) => o.top).concat([0]) : series.flatMap((s) => s.values.filter((v) => v != null))).concat(hline ? hline.values.filter((v) => v != null) : []).concat(area ? area.values.filter((v) => v != null) : []);
   if (!vals.length) { host.innerHTML = '<div class="eh-status">No data for this selection.</div>'; return; }
-  let lo = yMin != null ? yMin : Math.min(0, ...vals), hi = Math.max(...vals);
+  let lo = yMin != null ? yMin : Math.min(0, ...vals), hi = yMax != null ? yMax : Math.max(...vals);
   const step = niceStep((hi - lo) / 5); lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
   const x = (t) => m.l + (t - t0) / Math.max(1, t1 - t0) * iw, y = (v) => m.t + ih - (v - lo) / (hi - lo || 1) * ih;
   let svg = "";
@@ -199,9 +203,18 @@ function lineChart(host, { dates, series, yFmt = (v) => v, yMin, hline, area, he
     svg += `<path d="${path(1)}" fill="${area.colorA}" opacity=".85"/><path d="${path(-1)}" fill="${area.colorB}" opacity=".85"/>`;
   }
   if (hline) svg += `<path d="${linePath(dates, hline.values, x, y)}" fill="none" stroke="#C8202F" stroke-width="1.5" stroke-dasharray="5 4"/>`;
-  series.forEach((s) => { svg += `<path d="${linePath(dates, s.values, x, y)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.2}" stroke-linejoin="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`; });
-  // end labels (nudged apart)
-  if (!area) {
+  if (STK) STK.forEach(({ s, b0, top }) => {
+    const up = dates.map((d, i) => `${x(d.getTime()).toFixed(1)},${y(top[i]).toFixed(1)}`), dn = dates.map((d, i) => `${x(d.getTime()).toFixed(1)},${y(b0[i]).toFixed(1)}`).reverse();
+    svg += `<polygon points="${up.concat(dn).join(" ")}" fill="${s.color}" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/>`; });
+  if (STK) ELECTIONS.forEach(([d, l]) => { const t = new Date(d).getTime(); if (t < t0 || t > t1) return; svg += `<line x1="${x(t)}" x2="${x(t)}" y1="${m.t}" y2="${m.t + ih}" stroke="#fff" stroke-width="1.6" stroke-dasharray="4 3"><title>${l}</title></line>`; });
+  else series.forEach((s) => { svg += `<path d="${linePath(dates, s.values, x, y)}" fill="none" stroke="${s.color}" stroke-width="${s.width || 2.2}" stroke-linejoin="round" ${s.dash ? `stroke-dasharray="${s.dash}"` : ""}/>`; });
+  // end labels (nudged apart); stacked: at the middle of each band that is thick enough to point at
+  if (STK) {
+    const li = dates.length - 1, labs = STK.filter((o) => y(o.b0[li]) - y(o.top[li]) >= 6).map((o) => ({ s: o.s, v: o.s.values[li] || 0, x: x(dates[li].getTime()), y: y((o.top[li] + o.b0[li]) / 2) })).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
+    labs.forEach((l) => { const col = l.s.color === "#FFD700" ? "#9a8000" : l.s.color === "#c4c4c4" ? "#8a8a86" : l.s.color;
+      svg += `<text x="${l.x + 7}" y="${l.y + 4}" font-size="13" font-weight="700" fill="${col}">${esc(small && l.s.short !== undefined ? l.s.short : l.s.label)} <tspan font-weight="500">${yFmt(Math.round(l.v * 10) / 10)}</tspan></text>`; });
+  } else if (!area) {
     const labs = series.map((s) => { let i = s.values.length - 1; while (i >= 0 && s.values[i] == null) i--; return i < 0 ? null : { s, v: s.values[i], x: x(dates[i].getTime()), y: y(s.values[i]) }; }).filter(Boolean).sort((a, b) => a.y - b.y);
     for (let i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 14) labs[i].y = labs[i - 1].y + 14;
     labs.forEach((l) => { const col = l.s.color === "#FFD700" ? "#9a8000" : l.s.color;
@@ -229,7 +242,7 @@ function niceStep(raw) { const p = Math.pow(10, Math.floor(Math.log10(raw || 1))
 function seg(id, cb) { const el = document.getElementById(id); el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; el.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b))); cb(b); }); }
 
 /* ======================= Sections ======================= */
-const S = { period: "term", measure: "seats", off: new Set(), lead: { a: "EPP", b: "S&D", period: "all" }, maj: { period: "term", off: new Set(), custom: new Set() } };
+const S = { period: "term", measure: "seats", stack: false, off: new Set(), lead: { a: "EPP", b: "S&D", period: "all", measure: "seats" }, maj: { period: "term", off: new Set(), custom: new Set() } };
 let SEATS, SHARE, COAL, VOTE;
 const inPeriod = (p) => (d) => p === "all" || d.t >= TERM_START;
 
@@ -240,18 +253,24 @@ function drawSeats() {
   const share = (S.measure === "share" && SHARE) || (S.measure === "vote" && VOTE);
   const ttl = document.getElementById("s-title"); if (ttl) ttl.textContent = S.measure === "vote" && VOTE ? "Popular vote over time" : "Seats over time";
   const note = document.getElementById("s-note"); if (note) note.textContent = S.measure === "vote" && VOTE
-    ? "Monthly Europe Elects projections of the EU-wide popular vote per European Parliament group, from national polls. Dashed red lines: European Parliament elections."
-    : "Monthly Europe Elects projections of seats per European Parliament group. Dashed red lines: European Parliament elections.";
-  lineChart(document.getElementById("c-seats"), { dates: rows.map((r) => r.t),
-    series: keys.filter((k) => !S.off.has(k)).map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : G[k].l, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
+    ? "Monthly Europe Elects projections of the EU-wide popular vote per European Parliament group, from national polls. " + (S.stack ? "Dashed lines: European Parliament elections." : "Dashed red lines: European Parliament elections.")
+    : "Monthly Europe Elects projections of seats per European Parliament group. " + (S.stack ? "Dashed lines: European Parliament elections." : "Dashed red lines: European Parliament elections.");
+  // Stacked: the Left at the bottom to the right at the top, non-attached and unassigned seats in the middle (as on the rest of the page).
+  const STACK_ORDER = ["LEFT", "G/EFA", "S&D", "RE", "NI", "unaffiliated", "EPP", "ECR", "EFDD", "PfE", "ESN"];
+  const shown = keys.filter((k) => !S.off.has(k)), order = S.stack ? [...shown].sort((a, b) => STACK_ORDER.indexOf(a) - STACK_ORDER.indexOf(b)) : shown;
+  lineChart(document.getElementById("c-seats"), { dates: rows.map((r) => r.t), stack: S.stack, yMax: S.stack && S.measure !== "seats" ? 100 : undefined,
+    series: order.map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : G[k].l, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
     yFmt: share ? (v) => v + "%" : (v) => v, rightPad: 110 });
 }
 function drawLead() {
-  const rows = SEATS.rows.filter(inPeriod(S.lead.period)), cols = groupCols(SEATS.head), { a, b } = S.lead;
-  const vals = rows.map((r) => { const x = num(r.v[cols[a]]), y = num(r.v[cols[b]]); return x == null || y == null ? null : x - y; });
-  lineChart(document.getElementById("c-lead"), { dates: rows.map((r) => r.t), series: [], area: { values: vals, colorA: G[a].c, colorB: G[b].c, label: `${G[a].l} − ${G[b].l}` }, yFmt: (v) => (v > 0 ? "+" : "") + v, height: 300 });
-  const last = vals.filter((v) => v != null).slice(-1)[0];
-  document.getElementById("l-note").textContent = last == null ? "" : `Latest projection: ${G[a].l} ${last >= 0 ? "leads" : "trails"} ${G[b].l} by ${Math.abs(last)} seats. Above the line: ${G[a].l} ahead; below: ${G[b].l} ahead.`;
+  // Lead in seats, in share of seats or in popular vote (percentage points), chosen with the l-measure buttons.
+  const ms = S.lead.measure, src = ms === "share" && SHARE ? SHARE : ms === "vote" && VOTE ? VOTE : SEATS, pct = src !== SEATS;
+  const rows = src.rows.filter(inPeriod(S.lead.period)), cols = groupCols(src.head), { a, b } = S.lead;
+  const vals = rows.map((r) => { const x = num(r.v[cols[a]]), y = num(r.v[cols[b]]); return x == null || y == null ? null : Math.round((x - y) * 10) / 10; });
+  const fmt = (v) => (v > 0 ? "+" : "") + v + (pct ? " pp" : "");
+  lineChart(document.getElementById("c-lead"), { dates: rows.map((r) => r.t), series: [], area: { values: vals, colorA: G[a].c, colorB: G[b].c, label: `${G[a].l} − ${G[b].l}` }, yFmt: fmt, height: 300 });
+  const last = vals.filter((v) => v != null).slice(-1)[0], unit = pct ? (ms === "vote" ? " percentage points of the vote" : " percentage points of the seats") : " seats";
+  document.getElementById("l-note").textContent = last == null ? "" : `Latest projection: ${G[a].l} ${last >= 0 ? "leads" : "trails"} ${G[b].l} by ${Math.abs(last)}${unit}. Above the line: ${G[a].l} ahead; below: ${G[b].l} ahead.`;
 }
 const COAL_COLORS = ["#2A9D8F", "#E9C46A", "#F4A261", "#264653", "#3399FF", "#70463A", "#C8202F", "#6A4C93", "#000000", "#0F7591", "#B5179E"];
 function coalitionMembers(name) { return name.split(/[-–+]/).map((p) => { const t = p.trim(); const g = GROUPS.find(([k, l, c, re]) => re.test(t) || k.toLowerCase() === t.toLowerCase() || (t === "RE" && k === "RE")); return g ? g[0] : null; }).filter(Boolean); }
@@ -293,8 +312,10 @@ function drawAccuracy() {
 /* ======================= Events ======================= */
 seg("s-period", (b) => { S.period = b.dataset.v; drawSeats(); });
 seg("s-measure", (b) => { S.measure = b.dataset.v; drawSeats(); });
+seg("s-style", (b) => { S.stack = b.dataset.v === "stack"; drawSeats(); });
 document.getElementById("s-chips").addEventListener("click", (e) => { const b = e.target.closest(".eh-chip"); if (!b) return; S.off.has(b.dataset.k) ? S.off.delete(b.dataset.k) : S.off.add(b.dataset.k); drawSeats(); });
 seg("l-period", (b) => { S.lead.period = b.dataset.v; drawLead(); });
+seg("l-measure", (b) => { S.lead.measure = b.dataset.v; drawLead(); });
 seg("l-pre", (b) => { S.lead.a = b.dataset.a; S.lead.b = b.dataset.b; document.getElementById("l-a").value = S.lead.a; document.getElementById("l-b").value = S.lead.b; drawLead(); });
 ["l-a", "l-b"].forEach((id) => document.getElementById(id).addEventListener("change", (e) => { S.lead[id === "l-a" ? "a" : "b"] = e.target.value; document.querySelectorAll("#l-pre button").forEach((x) => x.setAttribute("aria-pressed", "false")); drawLead(); }));
 seg("m-period", (b) => { S.maj.period = b.dataset.v; drawMaj(); });
@@ -308,7 +329,8 @@ function postHeight() {}
 (async () => {
   try {
     [SEATS, COAL, SHARE, VOTE] = await Promise.all([sheet(GID.seats), sheet(GID.coalitions).catch(() => null), sheet(GID.share).catch(() => null), sheet(GID.vote).catch(() => null)]);
-    if (!VOTE) { const b = document.querySelector('#s-measure button[data-v="vote"]'); if (b) b.hidden = true; }
+    if (!VOTE) document.querySelectorAll('#s-measure button[data-v="vote"], #l-measure button[data-v="vote"]').forEach((b) => { b.hidden = true; });
+    if (!SHARE) document.querySelectorAll('#s-measure button[data-v="share"], #l-measure button[data-v="share"]').forEach((b) => { b.hidden = true; });
     const cols = groupCols(SEATS.head), keys = GROUPS.map((g) => g[0]).filter((k) => k in cols);
     ["l-a", "l-b"].forEach((id) => { document.getElementById(id).innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(G[k].l)}</option>`).join(""); });
     document.getElementById("l-a").value = S.lead.a; document.getElementById("l-b").value = S.lead.b;
