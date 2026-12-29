@@ -170,7 +170,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <section class="panel" aria-labelledby="h-sm">
     <h2 id="h-sm">Each country over time</h2>
-    <p class="sub">Seats by group, <span id="smfrom"></span> to <span id="smto"></span>, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
+    <p class="sub">Seats by group, July 2024 to September 2026, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
     <div class="sm" id="sm"></div>
   </section>
 
@@ -186,7 +186,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
     <div class="tbl"><table id="tbl"></table></div>
   </section>
 
-  <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "Not yet assigned" covers new parties not attributed to a group. Projections, not results.</p>
+  <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "unaffiliated" covers new parties not yet attributed to a group. Projections, not results.</p>
 __HISTORY__
 </div>
 <div id="tip" hidden></div>
@@ -197,10 +197,11 @@ const MONTHS = __MONTHS__, P = __DATA__, ANCH = __ANCHORS__, ISSUES = __ISSUES__
 const NS = "http://www.w3.org/2000/svg";
 // political groups, left to right
 const G = [
+// Names carry the ideological marker used everywhere on the page (and in the history section).
   ["LEFT","Left-wing LEFT","#990000"],["G/EFA","Green G/EFA","#009900"],["S&D","Centre-left S&D","#FF0000"],
   ["RE","Liberal RE","#FFD700"],["EPP","Centre-right EPP","#3399FF"],["ECR","National-conservative ECR","#0000FF"],
   ["PfE","Right-wing PfE","#000000"],["ESN","Far-right ESN","#70463A"],["NI","Non-Inscrits","#8a7f99"],
-  ["unaffiliated","Not yet assigned","#b4b8c0"]];
+  ["unaffiliated","unaffiliated","#b4b8c0"]];
 const GI = Object.fromEntries(G.map((g,i)=>[g[0],i]));
 const col = g => (G[GI[g]]||[0,0,"#b4b8c0"])[2];
 const gname = g => (G[GI[g]]||[g,g])[1];
@@ -323,11 +324,6 @@ const tiles = countries.map(c=>{
   return {c, tot, max: Math.max(...tot.map(t=>t.reduce((a,b)=>a+b,0)))};
 }).sort((a,b)=>b.max-a.max || a.c.localeCompare(b.c));
 const smEl = document.getElementById("sm");
-// "Nov 2026" -> "Nov 26" for the axis labels; the description names the full first and last month
-const smShort = (mo) => mo.replace(/ (\d\d)(\d\d)$/, ' $2');
-const SM_LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-const smLong = (mo) => { const [a, y] = mo.split(' '); const i = SM_LONG.findIndex((n) => n.startsWith(a)); return (i >= 0 ? SM_LONG[i] : a) + ' ' + y; };
-document.getElementById('smfrom').textContent = smLong(MONTHS[0]); document.getElementById("smto").textContent = smLong(MONTHS.at(-1));
 function smallMultiples(){
   const X = j => SW*j/(MONTHS.length-1);
   smEl.innerHTML = tiles.map(T=>{
@@ -345,7 +341,7 @@ function smallMultiples(){
     return `<button type="button" class="tile${T.c===sel?" sel":""}" data-c="${esc(T.c)}"><span class="tn">${esc(T.c)}<span>${now} seats</span></span>
       <svg viewBox="0 -2 ${SW} ${SH+14}" aria-hidden="true">${paths}
       <line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--surface)" stroke-width="2.5"/><line x1="${X(m)}" x2="${X(m)}" y1="0" y2="${SH}" stroke="var(--fg)" stroke-width="1" stroke-dasharray="3 2"/>
-      <text x="0" y="${SH+11}">${smShort(MONTHS[0])}</text><text x="${SW}" y="${SH+11}" text-anchor="end">${smShort(MONTHS.at(-1))}</text></svg></button>`;
+      <text x="0" y="${SH+11}">Jul 24</text><text x="${SW}" y="${SH+11}" text-anchor="end">Sep 26</text></svg></button>`;
   }).join("");
 }
 smEl.addEventListener("click", e=>{ const b=e.target.closest(".tile"); if(b) select(b.dataset.c, true); });
@@ -368,7 +364,7 @@ function change(){
     return {c:T.c, d, churn: d.reduce((a,x)=>a+Math.abs(x),0)};
   }).sort((a,b)=>b.churn-a.churn || a.c.localeCompare(b.c));
   const blocks = (d, sign) => G.map((g,i)=> (sign>0 ? d[i]>0 : d[i]<0) ? Array(Math.abs(d[i])).fill(`<i style="background:${g[2]}" title="${esc(g[1])} ${d[i]>0?"+":""}${d[i]}"></i>`).join("") : "").join("");
-  const txt = d => G.map((g,i)=>d[i]?`${g[1]} ${d[i]>0?"+":""}${d[i]}`:"").filter(Boolean).join(", ");
+  const txt = d => G.map((g,i)=>d[i]?`${g[0]} ${d[i]>0?"+":""}${d[i]}`:"").filter(Boolean).join(", ");
   document.getElementById("chg").innerHTML = `<div class="chgaxis"><span></span><span>Lost</span><span>Gained</span><span></span></div>` +
     (b0===m ? `<p class="sub">Pick an earlier month to compare with ${esc(MONTHS[m])}.</p>` :
     rows.map(r=>`<div class="crow${r.churn?"":" flat"}" data-c="${esc(r.c)}" title="${esc(r.c)}: ${esc(txt(r.d)||"no change")}"><span class="cn">${esc(r.c)}</span>
@@ -379,8 +375,7 @@ document.getElementById("chg").addEventListener("click", e=>{ const r=e.target.c
 
 // ---- latest: EU-wide seats and change since the 2024 election (EU-level totals) ----
 const EUT = __EUTOT__;
-const LBL = [["EPP","Centre-right EPP"],["S&D","Centre-left S&D"],["PfE","Right-wing PfE"],["ECR","National-conservative ECR"],["RE","Liberal RE"],
-  ["LEFT","Left-wing LEFT"],["G/EFA","Green G/EFA"],["ESN","Far-right ESN"],["NI","Non-Inscrits"],["unaffiliated","unaffiliated"]];
+const LBL = ["EPP","S&D","PfE","ECR","RE","LEFT","G/EFA","ESN","NI","unaffiliated"].map(k=>[k, gname(k)]);
 const BASE = EUT[MONTHS[0]] || {};
 function latest(){
   const cur = EUT[MONTHS[m]];
