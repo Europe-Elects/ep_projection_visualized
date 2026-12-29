@@ -186,7 +186,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
     <div class="tbl"><table id="tbl"></table></div>
   </section>
 
-  <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "Not yet assigned" covers new parties not attributed to a group. Projections, not results.</p>
+  <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "unaffiliated" covers new parties not yet attributed to a group. Projections, not results.</p>
 __HISTORY__
 </div>
 <div id="tip" hidden></div>
@@ -197,10 +197,11 @@ const MONTHS = __MONTHS__, P = __DATA__, ANCH = __ANCHORS__, ISSUES = __ISSUES__
 const NS = "http://www.w3.org/2000/svg";
 // political groups, left to right
 const G = [
-  ["LEFT","The Left","#990000"],["G/EFA","Greens/EFA","#009900"],["S&D","Socialists & Democrats","#FF0000"],
-  ["RE","Renew Europe","#FFD700"],["EPP","European People's Party","#3399FF"],["ECR","European Conservatives and Reformists","#0000FF"],
-  ["PfE","Patriots for Europe","#000000"],["ESN","Europe of Sovereign Nations","#70463A"],["NI","Non-attached","#8a7f99"],
-  ["unaffiliated","Not yet assigned","#b4b8c0"]];
+// Names carry the ideological marker used everywhere on the page (and in the history section).
+  ["LEFT","Left-wing LEFT","#990000"],["G/EFA","Green G/EFA","#009900"],["S&D","Centre-left S&D","#FF0000"],
+  ["RE","Liberal RE","#FFD700"],["EPP","Centre-right EPP","#3399FF"],["ECR","National-conservative ECR","#0000FF"],
+  ["PfE","Right-wing PfE","#000000"],["ESN","Far-right ESN","#70463A"],["NI","Non-Inscrits","#8a7f99"],
+  ["unaffiliated","unaffiliated","#b4b8c0"]];
 const GI = Object.fromEntries(G.map((g,i)=>[g[0],i]));
 const col = g => (G[GI[g]]||[0,0,"#b4b8c0"])[2];
 const gname = g => (G[GI[g]]||[g,g])[1];
@@ -374,8 +375,7 @@ document.getElementById("chg").addEventListener("click", e=>{ const r=e.target.c
 
 // ---- latest: EU-wide seats and change since the 2024 election (EU-level totals) ----
 const EUT = __EUTOT__;
-const LBL = [["EPP","Centre-right EPP"],["S&D","Centre-left S&D"],["PfE","Right-wing PfE"],["ECR","National-conservative ECR"],["RE","Liberal RE"],
-  ["LEFT","Left"],["G/EFA","Greens/EFA"],["ESN","Far-right ESN"],["NI","Non-Inscrits"],["unaffiliated","unaffiliated"]];
+const LBL = ["EPP","S&D","PfE","ECR","RE","LEFT","G/EFA","ESN","NI","unaffiliated"].map(k=>[k, gname(k)]);
 const BASE = EUT[MONTHS[0]] || {};
 function latest(){
   const cur = EUT[MONTHS[m]];
@@ -414,7 +414,7 @@ function breakdown(){
   const max = groups[0].tot;
   el.innerHTML = groups.map(G2=>{
     const c = col(G2.g), fg = ink(c);
-    return `<div class="grp"><span class="gn">${esc(G2.g)}</span><div class="line"><div class="segs" style="width:calc((100% - 40px) * ${(G2.tot/max).toFixed(4)})">` +
+    return `<div class="grp"><span class="gn">${esc(gname(G2.g))}</span><div class="line"><div class="segs" style="width:calc((100% - 40px) * ${(G2.tot/max).toFixed(4)})">` +
       G2.list.map(x=>`<span class="seg" style="flex:${x.v};background:${c};color:${fg}" data-n="${esc(x.n)}" data-c="${esc(x.c)}" data-v="${x.v}" data-g="${esc(G2.g)}">${x.v/max*el.clientWidth >= 38 ? `<span>${esc(x.n)}</span>` : ""}</span>`).join("") +
       `</div><span class="tot">${G2.tot}</span></div></div>`;
   }).join("");
