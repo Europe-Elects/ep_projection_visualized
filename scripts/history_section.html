@@ -51,15 +51,15 @@
 
 
   <section class="latest eh-sec">
-    <div class="eh-head"><h2>Seats over time</h2></div>
+    <div class="eh-head"><h2 id="s-title">Seats over time</h2></div>
     <div class="card">
       <div class="eh-ctl">
         <span class="eh-seg" id="s-period"><button data-v="term" aria-pressed="true">2024–2029 term</button><button data-v="all" aria-pressed="false">All time</button></span>
-        <span class="eh-seg" id="s-measure"><button data-v="seats" aria-pressed="true">Seats</button><button data-v="share" aria-pressed="false">Share of seats</button></span>
+        <span class="eh-seg" id="s-measure"><button data-v="seats" aria-pressed="true">Seats</button><button data-v="share" aria-pressed="false">Share of seats</button><button data-v="vote" aria-pressed="false">Popular vote</button></span>
       </div>
       <div class="eh-chips" id="s-chips"></div>
       <div class="eh-chart" id="c-seats"><div class="eh-status">Loading the projection history…</div></div>
-      <p class="eh-note">Monthly Europe Elects projections of seats per European Parliament group. Dashed red lines: European Parliament elections.</p>
+      <p class="eh-note" id="s-note">Monthly Europe Elects projections of seats per European Parliament group. Dashed red lines: European Parliament elections.</p>
     </div>
   </section>
 
@@ -102,7 +102,7 @@
 
 /* ======================= Settings ======================= */
 // History data: read from the Sheet by the GitHub Action and published as history/<name>.csv (scripts/fetch_sheets.py).
-const GID = { seats: "seats", coalitions: "coalitions", share: "share" };
+const GID = { seats: "seats", coalitions: "coalitions", share: "share", vote: "vote" };
 const TERM_START = new Date(2024, 6, 1);            // July 2024
 const ELECTIONS = [["2014-05-25", "EP election 2014"], ["2019-05-26", "EP election 2019"], ["2024-06-09", "EP election 2024"]];
 const GROUPS = [ // key, label, colour, header pattern in the sheets
@@ -230,14 +230,18 @@ function seg(id, cb) { const el = document.getElementById(id); el.addEventListen
 
 /* ======================= Sections ======================= */
 const S = { period: "term", measure: "seats", off: new Set(), lead: { a: "EPP", b: "S&D", period: "all" }, maj: { period: "term", off: new Set(), custom: new Set() } };
-let SEATS, SHARE, COAL;
+let SEATS, SHARE, COAL, VOTE;
 const inPeriod = (p) => (d) => p === "all" || d.t >= TERM_START;
 
 function drawSeats() {
-  const src = S.measure === "share" && SHARE ? SHARE : SEATS, rows = src.rows.filter(inPeriod(S.period)), cols = groupCols(src.head);
+  const src = S.measure === "share" && SHARE ? SHARE : S.measure === "vote" && VOTE ? VOTE : SEATS, rows = src.rows.filter(inPeriod(S.period)), cols = groupCols(src.head);
   const keys = GROUPS.map((g) => g[0]).filter((k) => k in cols && rows.some((r) => num(r.v[cols[k]])));
   document.getElementById("s-chips").innerHTML = keys.map((k) => `<button class="eh-chip" data-k="${esc(k)}" aria-pressed="${!S.off.has(k)}" style="--c:${G[k].c}"><i></i>${esc(G[k].l)}</button>`).join("");
-  const share = S.measure === "share" && SHARE;
+  const share = (S.measure === "share" && SHARE) || (S.measure === "vote" && VOTE);
+  const ttl = document.getElementById("s-title"); if (ttl) ttl.textContent = S.measure === "vote" && VOTE ? "Popular vote over time" : "Seats over time";
+  const note = document.getElementById("s-note"); if (note) note.textContent = S.measure === "vote" && VOTE
+    ? "Monthly Europe Elects projections of the EU-wide popular vote per European Parliament group, from national polls. Dashed red lines: European Parliament elections."
+    : "Monthly Europe Elects projections of seats per European Parliament group. Dashed red lines: European Parliament elections.";
   lineChart(document.getElementById("c-seats"), { dates: rows.map((r) => r.t),
     series: keys.filter((k) => !S.off.has(k)).map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : G[k].l, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
     yFmt: share ? (v) => v + "%" : (v) => v, rightPad: 110 });
@@ -303,7 +307,8 @@ function postHeight() {}
 
 (async () => {
   try {
-    [SEATS, COAL, SHARE] = await Promise.all([sheet(GID.seats), sheet(GID.coalitions).catch(() => null), sheet(GID.share).catch(() => null)]);
+    [SEATS, COAL, SHARE, VOTE] = await Promise.all([sheet(GID.seats), sheet(GID.coalitions).catch(() => null), sheet(GID.share).catch(() => null), sheet(GID.vote).catch(() => null)]);
+    if (!VOTE) { const b = document.querySelector('#s-measure button[data-v="vote"]'); if (b) b.hidden = true; }
     const cols = groupCols(SEATS.head), keys = GROUPS.map((g) => g[0]).filter((k) => k in cols);
     ["l-a", "l-b"].forEach((id) => { document.getElementById(id).innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(G[k].l)}</option>`).join(""); });
     document.getElementById("l-a").value = S.lead.a; document.getElementById("l-b").value = S.lead.b;
