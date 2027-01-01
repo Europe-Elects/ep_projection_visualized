@@ -2,7 +2,7 @@
   data/seats_party.tsv   per-party seats by month          (PROJECTION_SHEET_ID, first tab)
   data/seats_eu.tsv      EU-wide seats per group by month  (found by its header row, see below)
   site/history/*.csv     projection history for the page  (HISTORY_SHEET_ID)
-  data/europarty.tsv     Europarty membership per party    (PARTY_DB_SHEET_ID, parties tab; optional)
+  data/party_db.tsv      Europarty membership and party details (PARTY_DB_SHEET_ID, parties tab; optional)
 Needs GOOGLE_TOKEN (google-github-actions/auth) and the PROJECTION_SHEET_ID and HISTORY_SHEET_ID repository secrets.
 PARTY_DB_SHEET_ID (the party master sheet) is optional: without it the page shows EP groups only.
 Every Sheet must be shared with ee-sheets-reader@project-6c08a079-4a01-46eb-aaf.iam.gserviceaccount.com (Viewer).
@@ -16,7 +16,11 @@ HISTORY_TABS = {'seats': '0', 'coalitions': '1928834079', 'share': '436173681'} 
 HISTORY_TABS_BY_NAME = {'vote': ('Popular Vote All Time', '1474674225')}
 # Party master sheet: only these columns are kept (and never published as a file); gid of the parties tab.
 PARTY_DB_TAB = '0'
-PARTY_DB_COLS = ['Europe Elects Entity ID', 'Entity Version ID', 'Europarty Affiliation', 'Europarty Start', 'Europarty End', 'Latest']
+PARTY_DB_COLS = ['Europe Elects Entity ID', 'Entity Version ID', 'Europarty Affiliation', 'Europarty Start', 'Europarty End', 'Latest',
+                 # shown in the party card on the page (only for parties in the projection)
+                 'Status', 'Country', 'Name (Native)', 'Name (English)', 'Abbreviation', 'Logo', 'Ideological Orientation',
+                 'Legally Recognized Minority Party', 'Separatist', 'EU Integration Position', 'Political Activity Started',
+                 'European Parliament Group', 'International Party Federation']
 # Header row of the EU-wide tab as it was last published (used to find the right tab in the Sheets).
 EU_HEADER = ["", "Far-right ESN", "Right-wing PfE (prev. ID, ENF, EAPN)", "National-conservative ECR", "Populist EFDD", "Centre-right EPP", "Liberal Renew Europe (prev. ALDE)", "Non Inscrits", "unaffiliated", "Centre-left S&D", "Greens/EFA", "Left Group (prev. GUE/NGL)"]
 
@@ -101,8 +105,8 @@ def main():
             idx = [head.index(c) if c in head else None for c in PARTY_DB_COLS]
             if idx[0] is None or idx[2] is None: raise RuntimeError('no "Europe Elects Entity ID" or "Europarty Affiliation" column')
             out = [PARTY_DB_COLS] + [[(r[i] if i is not None and i < len(r) else '') for i in idx] for r in rows[1:]]
-            write_tsv('data/europarty.tsv', [r for r in out if r[0].strip()])
-            print(f'data/europarty.tsv: {len(out) - 1} rows')
+            write_tsv('data/party_db.tsv', [r for r in out if r[0].strip()])
+            print(f'data/party_db.tsv: {len(out) - 1} rows')
         except RuntimeError as e:
             print(f'warning: Europarty data skipped: {e}')
     for name, (title, gid) in HISTORY_TABS_BY_NAME.items():

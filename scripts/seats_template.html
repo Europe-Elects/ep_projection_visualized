@@ -62,6 +62,37 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 #tip{position:fixed;z-index:20;max-width:320px;background:var(--navy);color:#fff;border-top:3px solid var(--yellow);padding:10px 12px;border-radius:2px;font-size:14px;line-height:1.45;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 #tip b{text-transform:uppercase;letter-spacing:.02em}
 #tip i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px}
+/* party card (click a party) */
+#pcard{position:fixed;z-index:30;width:min(340px,calc(100vw - 16px));background:var(--surface);color:var(--fg);border:1px solid var(--rule);border-top:3px solid var(--navy);border-radius:2px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:14px 16px;font-size:14px;line-height:1.45}
+#pcard .ph{display:flex;gap:10px;align-items:flex-start}
+#pcard .ph img{height:40px;max-width:80px;object-fit:contain;flex:none}
+#pcard .pt{flex:1;min-width:0}#pcard .pt b{display:block;font-size:16px;color:var(--navy)}#pcard .pt span{color:var(--muted)}
+#pcard .px{flex:none;border:0;background:transparent;font-size:20px;line-height:1;padding:0 4px;color:var(--muted);letter-spacing:0}
+#pcard dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0}#pcard dt{color:var(--muted)}#pcard dd{margin:0}
+#pcard dd i{width:10px;height:10px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:0}
+#pcard .pf{margin-top:10px;padding-top:8px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:8px;align-items:center}
+#pcard .pf button{padding:4px 10px;font-size:12px}
+.pbtn{all:unset;cursor:pointer;font-weight:inherit;color:inherit}.pbtn:hover,.pbtn:focus-visible{text-decoration:underline;outline:none}
+.seg{cursor:pointer}.seg:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
+/* "Notice a mistake?" form, as on the country pages */
+.contact{background:var(--surface);border:1px solid var(--rule);border-top:3px solid var(--navy);border-radius:2px}
+.contact>summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:700 15px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--navy)}
+.contact>summary::-webkit-details-marker{display:none}
+.contact>summary .sub{font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.contact>summary .chev{flex:none;width:9px;height:9px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:rotate(45deg);margin-top:-4px}
+.contact[open]>summary .chev{transform:rotate(-135deg);margin-top:4px}
+.contact form{padding:4px 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.contact .f{display:flex;flex-direction:column;gap:5px;min-width:0}.contact .f.full{grid-column:1/-1}
+.contact label{font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--navy);text-transform:uppercase}
+.contact label .opt{font-weight:500;color:var(--muted);text-transform:none;letter-spacing:0}
+.contact input,.contact select,.contact textarea{font:inherit;font-size:16px;color:var(--fg);background:#fff;border:1px solid var(--rule);border-radius:2px;padding:8px 10px;width:100%;box-sizing:border-box}
+.contact textarea{min-height:110px;resize:vertical}
+.contact .hint{font-size:13px;color:var(--muted)}
+.contact .actions{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.contact button[type=submit]{background:var(--navy);color:#fff;border-color:var(--navy);padding:9px 20px}
+.contact .msg.ok{color:#1F7A3A;font-weight:600}.contact .msg.err{color:#B3261E}
+.contact .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+@media (max-width:640px){.contact form{grid-template-columns:1fr}}
 .foot{color:var(--muted);font-size:14px;margin:0}
 .sub{margin:0;color:var(--muted);font-size:14px}
 .intro{background:var(--surface);border:1px solid var(--rule);border-left:4px solid var(--yellow);border-radius:4px;padding:14px 18px;margin:0 0 16px}
@@ -197,11 +228,24 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <p class="foot">Each cell is a party's projected seats in that month, coloured by the <span data-gw="group it is assigned to; a change of colour is a change of group. &quot;unaffiliated&quot; covers new parties not yet attributed to a group|Europarty it belongs to in that month (from the Europe Elects party database); &quot;unaffiliated&quot; means no Europarty"></span>. Projections, not results.</p>
 __HISTORY__
+  <details class="contact" id="contact"><summary><span>Notice a mistake? <span class="sub">· report an error, suggest a correction or send a source</span></span><span class="chev" aria-hidden="true"></span></summary>
+    <form novalidate>
+      <div class="f"><label for="ct-section">Section</label><select id="ct-section" name="section" required></select></div>
+      <div class="f" id="ct-other-wrap" hidden><label for="ct-other">Topic</label><input id="ct-other" name="other" type="text" maxlength="120" placeholder="What is it about?"></div>
+      <div class="f full"><label for="ct-source">Source</label><input id="ct-source" name="source" type="text" maxlength="500" required placeholder="Link or reference (e.g. party website, official register, article)"><span class="hint">Please give a link or a precise reference so we can verify the information.</span></div>
+      <div class="f full"><label for="ct-message">Message</label><textarea id="ct-message" name="message" maxlength="5000" required placeholder="What should we add, correct or know?"></textarea></div>
+      <div class="f full"><label for="ct-email">Your email <span class="opt">(optional, only if you'd like a reply)</span></label><input id="ct-email" name="email" type="email" maxlength="200" autocomplete="email"></div>
+      <div class="hp" aria-hidden="true"><label for="ct-hp">Leave empty</label><input id="ct-hp" name="_honey" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="actions"><button type="submit">Send</button><span class="msg" role="status" aria-live="polite"></span></div>
+    </form>
+  </details>
 </div>
 <div id="tip" hidden></div>
+<div id="pcard" role="dialog" aria-label="Party details" hidden></div>
 
 <script>
 (function(){
+const INFO = __INFO__;
 const MONTHS = __MONTHS__, P_GRP = __DATA__, ANCH = __ANCHORS__, ISSUES = __ISSUES__, W = __W__, H = __H__;
 const NS = "http://www.w3.org/2000/svg";
 // political groups, left to right
@@ -222,7 +266,7 @@ const epKey = e => EPK.has(e) ? e : (e ? "other" : "unaffiliated");
 // P with each month's seats under the party's Europarty; a party split across two groups becomes one record again.
 const P_EP = (()=>{ const by = new Map(), out = [];
   P_GRP.forEach(p=>{ if(!p.e) return; const k = p.c+"\u0001"+p.n;
-    if(!by.has(k)){ const r = {c:p.c, n:p.n, prev:p.prev.slice(), s:MONTHS.map(()=>0), real:MONTHS.map(()=>"")}; by.set(k,r); out.push(r); }
+    if(!by.has(k)){ const r = {c:p.c, n:p.n, id:p.id, prev:p.prev.slice(), s:MONTHS.map(()=>0), real:MONTHS.map(()=>"")}; by.set(k,r); out.push(r); }
     const r = by.get(k);
     p.s.forEach((x,j)=>{ if(!x) return; const e = epKey(p.e[j]); r.real[j] = p.e[j] || "unaffiliated";
       r.s[j] = r.s[j] ? [r.s[j][0], r.s[j][1]+x[1]] : [e, x[1]]; }); });
@@ -315,7 +359,7 @@ function table(){
   // merge a party's records (one per group) back into one row; a month split across groups shows both colours
   const byName = new Map();
   P.filter(p=>p.c===sel).forEach(p=>{
-    if(!byName.has(p.n)) byName.set(p.n, {n:p.n, prev:[], cells:MONTHS.map(()=>[])});
+    if(!byName.has(p.n)) byName.set(p.n, {n:p.n, id:p.id, prev:[], cells:MONTHS.map(()=>[])});
     const R0 = byName.get(p.n); p.prev.forEach(x=>{ if(!R0.prev.includes(x)) R0.prev.push(x); });
     p.s.forEach((x,j)=>{ if(x) R0.cells[j].push(p.real ? [x[0], x[1], p.real[j]] : x); });
   });
@@ -327,7 +371,7 @@ function table(){
   rows.forEach(r=>{
     const groups = [...new Set(r.cells.flat().map(x=>x[2] && x[2]!==x[0] && x[0]==="other" ? x[2] : gname(x[0])))];
     const sub = [groups.join(" → "), ...r.prev].filter(Boolean).join(" · ");
-    h += `<tr><td class="pn">${esc(r.n)}<small>${esc(sub)}</small></td>` + r.cells.map((c,j)=>{
+    h += `<tr><td class="pn"><button type="button" class="pbtn" data-id="${esc(r.id||"")}" data-n="${esc(r.n)}" data-c="${esc(sel)}">${esc(r.n)}</button><small>${esc(sub)}</small></td>` + r.cells.map((c,j)=>{
       if(!c.length) return `<td class="e${j===m?" cur":""}"></td>`;
       const cs = c.slice().sort((a,b)=>b[1]-a[1]), tot = sum(cs), main = col(cs[0][0]);
       let bg = main;
@@ -443,13 +487,13 @@ cf.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) ret
 const brkEl = document.getElementById("brk");
 brkEl.addEventListener("mousemove", e=>{ const s=e.target.closest(".seg"); if(!s){ tip.hidden=true; return; }
   const v=+s.dataset.v;
-  showTip(`<b>${esc(s.dataset.n)}</b><br>${esc(s.dataset.c)}<br><i style="background:${col(s.dataset.g)}"></i>${esc(gname(s.dataset.g))}${s.dataset.r?` (${esc(s.dataset.r)})`:""}: ${v} ${v===1?"seat":"seats"} · ${esc(MONTHS[m])}`, e.clientX, e.clientY); });
+  showTip(`<b>${esc(s.dataset.n)}</b><br>${esc(s.dataset.c)}<br><i style="background:${col(s.dataset.g)}"></i>${esc(gname(s.dataset.g))}${s.dataset.r?` (${esc(s.dataset.r)})`:""}: ${v} ${v===1?"seat":"seats"} · ${esc(MONTHS[m])}<br><span style="opacity:.75">Click for party details</span>`, e.clientX, e.clientY); });
 brkEl.addEventListener("mouseleave", ()=>tip.hidden=true);
 function breakdown(){
   document.getElementById("bmonth").textContent = MONTHS[m];
   const by = new Map();
   P.forEach(p=>{ const x=p.s[m]; if(!x || (bfilter!=="All" && p.c!==bfilter)) return;
-    if(!by.has(x[0])) by.set(x[0], []); by.get(x[0]).push({n:p.n, c:p.c, v:x[1], r:p.real ? p.real[m] : ""}); });
+    if(!by.has(x[0])) by.set(x[0], []); by.get(x[0]).push({n:p.n, c:p.c, id:p.id, v:x[1], r:p.real ? p.real[m] : ""}); });
   const groups = [...by.entries()].map(([g,list])=>({g, list:list.sort((a,b)=>b.v-a.v || a.n.localeCompare(b.n)), tot:list.reduce((a,x)=>a+x.v,0)}))
     .sort((a,b)=>b.tot-a.tot || GI[a.g]-GI[b.g]);
   const el = document.getElementById("brk");
@@ -458,7 +502,7 @@ function breakdown(){
   el.innerHTML = groups.map(G2=>{
     const c = col(G2.g), fg = ink(c);
     return `<div class="grp"><span class="gn">${esc(gname(G2.g))}</span><div class="line"><div class="segs" style="width:calc((100% - 40px) * ${(G2.tot/max).toFixed(4)})">` +
-      G2.list.map(x=>`<span class="seg" style="flex:${x.v};background:${c};color:${fg}" data-n="${esc(x.n)}" data-c="${esc(x.c)}" data-v="${x.v}" data-g="${esc(G2.g)}" data-r="${esc(x.r && x.r!==G2.g ? x.r : "")}">${x.v/max*el.clientWidth >= 38 ? `<span>${esc(x.n)}</span>` : ""}</span>`).join("") +
+      G2.list.map(x=>`<span class="seg" role="button" tabindex="0" aria-label="${esc(x.n)}, ${x.v} seats: details" data-id="${esc(x.id||"")}" style="flex:${x.v};background:${c};color:${fg}" data-n="${esc(x.n)}" data-c="${esc(x.c)}" data-v="${x.v}" data-g="${esc(G2.g)}" data-r="${esc(x.r && x.r!==G2.g ? x.r : "")}">${x.v/max*el.clientWidth >= 38 ? `<span>${esc(x.n)}</span>` : ""}</span>`).join("") +
       `</div><span class="tot">${G2.tot}</span></div></div>`;
   }).join("");
 }
@@ -509,6 +553,77 @@ play.addEventListener("click", ()=>{ if(timer){ stop(); return; } if(m>=MONTHS.l
 const tip = document.getElementById("tip");
 function showTip(html,x,y){ tip.innerHTML=html; tip.hidden=false; const w=tip.offsetWidth,h=tip.offsetHeight; let Lx=x+14,Ty=y+14;
   if(Lx+w>innerWidth-8) Lx=x-w-14; if(Ty+h>innerHeight-8) Ty=y-h-14; tip.style.left=Math.max(8,Lx)+"px"; tip.style.top=Math.max(8,Ty)+"px"; }
+// ---- party card: click a party in the breakdown or the party table ----
+const card = document.getElementById("pcard");
+const EU_TXT = v => String(v||"").trim();
+function partyCard(id, name, country, x, y){
+  const I = INFO[id] || {}, rec = P.filter(p=>(id ? p.id===id : p.n===name) && p.c===country);
+  const now = rec.map(p=>p.s[m]).filter(Boolean), seats = now.reduce((a,b)=>a+b[1],0);
+  const real = MODE==="ep" ? rec.map(p=>p.real && p.real[m]).filter(Boolean) : [];
+  const grp = now.map(x=>`<i style="background:${col(x[0])}"></i>${esc(gname(x[0]))}${real[0] && real[0]!==x[0] ? " ("+esc(real[0])+")" : ""}`).join("<br>");
+  const epNow = (P_GRP.find(p=>(id ? p.id===id : p.n===name) && p.c===country && p.e) || {}).e;
+  const row = (k,v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  const title = I.nat || name;
+  card.innerHTML = `<div class="ph">${I.logo ? `<img src="${esc(I.logo)}" alt="" loading="lazy" onerror="this.remove()">` : ""}<div class="pt"><b>${esc(title)}${I.ab ? ` (${esc(I.ab)})` : ""}</b><span>${esc([I.en && I.en!==title ? I.en : "", country].filter(Boolean).join(" · "))}</span></div><button type="button" class="px" aria-label="Close">×</button></div>
+    <dl>${row("Projected", `${seats} ${seats===1?"seat":"seats"} · ${esc(MONTHS[m])}`)}${row(MODE==="ep" ? "Europarty" : "Projected group", grp)}
+    ${row(MODE==="ep" ? "EP group" : "Europarty", MODE==="ep" ? esc(I.epg||"") : esc(epNow && epNow[m] ? epNow[m] : (I.ep||"")))}${row("Ideology", esc(I.ideo||""))}${row("EU integration", esc(EU_TXT(I.eu)))}
+    ${row("Active since", esc(I.since||""))}${row("International", /^unaffiliated$/i.test(I.intl||"") ? "" : esc(I.intl||""))}${row("Minority party", I.minority ? "Yes" : "")}${row("Separatist", I.sep ? "Yes" : "")}</dl>
+    <div class="pf"><span style="color:var(--muted);font-size:12px">${id ? esc(id) : ""}</span><button type="button" class="pmis">Notice a mistake?</button></div>`;
+  card.dataset.id = id || ""; card.dataset.n = title; card.dataset.c = country;
+  card.hidden = false; const w = card.offsetWidth, h = card.offsetHeight;
+  let L = x + 12, T = y + 12; if(L + w > innerWidth - 8) L = Math.max(8, x - w - 12); if(T + h > innerHeight - 8) T = Math.max(8, innerHeight - h - 8);
+  card.style.left = L + "px"; card.style.top = T + "px"; tip.hidden = true; card.querySelector(".px").focus({preventScroll:true});
+}
+function openFrom(el, e){ const r = el.getBoundingClientRect(); partyCard(el.dataset.id, el.dataset.n, el.dataset.c, e && e.clientX ? e.clientX : r.left, e && e.clientY ? e.clientY : r.bottom); }
+document.addEventListener("click", e=>{
+  const el = e.target.closest(".seg, .pbtn"); if(el){ e.preventDefault(); openFrom(el, e); return; }
+  if(e.target.closest("#pcard .px")){ card.hidden = true; return; }
+  if(e.target.closest("#pcard .pmis")){ card.hidden = true; openContact(`Party: ${card.dataset.n} (${card.dataset.c}${card.dataset.id ? ", " + card.dataset.id : ""})`); return; }
+  if(!card.hidden && !e.target.closest("#pcard")) card.hidden = true;
+});
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") card.hidden = true;
+  const el = e.target.closest && e.target.closest(".seg"); if(el && (e.key==="Enter" || e.key===" ")){ e.preventDefault(); openFrom(el); } });
+
+// ---- "Notice a mistake?" form (same service as the country pages) ----
+const CONTACT = { to: "contact@europeelects.eu", endpoint: "https://formsubmit.co/ajax/contact@europeelects.eu" };
+const ct = document.getElementById("contact"), form = ct.querySelector("form"), csel = form.querySelector("#ct-section"), otherWrap = form.querySelector("#ct-other-wrap"), msg = form.querySelector(".msg"), sendBtn = form.querySelector("button[type=submit]");
+function ctSections(extra){
+  const seen = new Set(), out = [];
+  document.querySelectorAll(".wrap h2").forEach(h=>{ if(h.closest("[hidden]")) return; const t = h.textContent.split("·")[0].replace(/\s+/g," ").trim(); if(t && t!=="Month" && !seen.has(t.toLowerCase())){ seen.add(t.toLowerCase()); out.push(t); } });
+  if(extra && !seen.has(extra.toLowerCase())) out.unshift(extra);
+  return [...out, "A party's details", "Other"];
+}
+function fillSections(extra){ const cur = extra || csel.value; csel.innerHTML = '<option value="">Choose a section…</option>' + ctSections(extra).map(s=>`<option${s===cur?" selected":""}>${esc(s)}</option>`).join(""); }
+function openContact(section){ fillSections(section); ct.open = true; ct.scrollIntoView({behavior:"smooth", block:"start"}); setTimeout(()=>form.elements.source.focus({preventScroll:true}), 300); }
+ct.addEventListener("toggle", ()=>{ if(ct.open && !csel.options.length) fillSections(); });
+fillSections();
+const say = (t, cls) => { msg.className = "msg" + (cls ? " " + cls : ""); msg.innerHTML = t; };
+csel.addEventListener("change", ()=>{ otherWrap.hidden = csel.value !== "Other"; });
+form.addEventListener("submit", async ev=>{
+  ev.preventDefault();
+  const v = n => (form.elements[n].value || "").trim();
+  if(v("_honey")) return;
+  const missing = [["section", csel], ["source", form.elements.source], ["message", form.elements.message]].find(([n])=>!v(n));
+  if(missing){ say("Please fill in the section, a source and your message.", "err"); missing[1].focus(); return; }
+  if(v("email") && !form.elements.email.checkValidity()){ say("That email address doesn’t look right.", "err"); form.elements.email.focus(); return; }
+  const section = v("section")==="Other" && v("other") ? "Other: " + v("other") : v("section");
+  const page = (()=>{ try { return window.top.location.href; } catch(e){ return document.referrer || location.href; } })();
+  const data = { Page: "EP projection", Section: section, Month: MONTHS[m], View: MODE==="ep" ? "Europarties" : "EP groups", Source: v("source"), Message: v("message"), URL: page,
+    _subject: `Europe Elects EP projection – ${section}`, _template: "table", _captcha: "false" };
+  if(v("email")){ data.email = v("email"); data._replyto = v("email"); }
+  sendBtn.disabled = true; say("Sending…");
+  try {
+    const r = await fetch(CONTACT.endpoint, { method:"POST", headers:{ "Content-Type":"application/json", Accept:"application/json" }, body: JSON.stringify(data) });
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok || String(j.success)==="false") throw new Error(j.message || "HTTP " + r.status);
+    form.reset(); otherWrap.hidden = true; fillSections();
+    say("Thank you, your message has been sent to the Europe Elects team.", "ok");
+  } catch(e){
+    const body = `Section: ${section}\nMonth: ${MONTHS[m]}\nSource: ${v("source")}\nPage: ${page}\n\n${v("message")}`;
+    const href = `mailto:${CONTACT.to}?subject=${encodeURIComponent(data._subject)}&body=${encodeURIComponent(body)}`;
+    say(`The message couldn’t be sent from here. <a href="${esc(href)}" target="_top">Open it in your email app</a> or write to <a href="mailto:${esc(CONTACT.to)}" target="_top">${esc(CONTACT.to)}</a>.`, "err");
+  } finally { sendBtn.disabled = false; }
+});
 setMonth(m);
 })();
 </script>

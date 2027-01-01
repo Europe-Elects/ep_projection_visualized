@@ -33,7 +33,7 @@ cols.sort()
 if skipped: print('Columns ignored (not a month):', ', '.join(skipped))
 months = [f"{NAMES[mo-1]} {yr}" for yr, mo, _ in cols]
 
-# Europarty membership per party and month, from the party master sheet (data/europarty.tsv, optional).
+# Europarty membership per party and month, from the party master sheet (data/party_db.tsv, optional).
 # A row counts from its "Europarty Start" up to (not including) the month of its "Europarty End"; if no dated row
 # covers a month, the undated row (the latest version first) is used. Parties without a Europarty are "unaffiliated".
 import os
@@ -53,13 +53,16 @@ def ep_date(t, end=False):
     if m: return (int(m.group(1)), int(m.group(2)))
     return None
 EPDB = collections.defaultdict(list)
-_ep_path = os.path.join(os.path.dirname(os.path.abspath(SRC)), 'europarty.tsv')
+_ep_path = os.path.join(os.path.dirname(os.path.abspath(SRC)), 'party_db.tsv')
+INFO_ROWS = {}  # id -> the party's latest row (for the party card)
 if os.path.exists(_ep_path):
     _E = [l.rstrip('\r').split('\t') for l in open(_ep_path, encoding='utf-8').read().split('\n') if l.strip()]
     _eh = _E[0]; _ei = {c: _eh.index(c) for c in _eh}
     for r in _E[1:]:
         r += [''] * (len(_eh) - len(r)); g = lambda c: r[_ei[c]].strip() if c in _ei else ''
-        EPDB[g('Europe Elects Entity ID')].append(dict(ep=ep_norm(g('Europarty Affiliation')), a=ep_date(g('Europarty Start')), b=ep_date(g('Europarty End')), latest=g('Latest') == 'Yes'))
+        pid = g('Europe Elects Entity ID')
+        if pid and (g('Latest') == 'Yes' or pid not in INFO_ROWS): INFO_ROWS[pid] = {c: g(c) for c in _eh}
+        EPDB[pid].append(dict(ep=ep_norm(g('Europarty Affiliation')), a=ep_date(g('Europarty Start')), b=ep_date(g('Europarty End')), latest=g('Latest') == 'Yes'))
 def europarty(pid, ym):
     rows = EPDB.get(pid) or []
     # a row with only an end date counts from the start; a row with only a start date runs on
@@ -89,12 +92,29 @@ for r in R:
         if v:
             try: p['s'][j][1] += int(float(v))
             except ValueError: pass
-data = [dict(c=p['c'], n=p['n'], prev=p['prev'], s=[[g, n] if n else 0 for g, n in p['s']]) for p in parties.values()]
+data = [dict(c=p['c'], n=p['n'], prev=p['prev'], s=[[g, n] if n else 0 for g, n in p['s']], id=p['id']) for p in parties.values()]
 if EPDB:  # e: the party's Europarty in each month it has seats
     for d, p in zip(data, parties.values()):
         if p['id'] and p['id'] not in EPDB: ep_missing.add(f"{p['id']} {p['n']}")
         d['e'] = [europarty(p['id'], (yr, mo)) if x else 0 for x, (yr, mo, _) in zip(d['s'], cols)]
     if ep_missing: print('Europarty: IDs not in the master sheet (shown as unaffiliated):', ', '.join(sorted(ep_missing)))
+# Party card: a few fields of each projected party's latest row in the master sheet
+def logo_url(v):
+    v = (v or '').strip()
+    m = re.match(r'^https?://([\w.-]+\.(?:wikipedia|wikimedia)\.org)/wiki/(?:[^#]*#/media/)?[^:/#]+:([^?#]+\.(?:svg|png|jpe?g|gif|webp))', v, re.I)
+    if m:
+        import urllib.parse
+        return f"https://{m.group(1).replace('.m.', '.')}/wiki/Special:FilePath/{urllib.parse.quote(urllib.parse.unquote(m.group(2)).replace(' ', '_'))}?width=160"
+    return v if re.match(r'^https?://\S+\.(?:svg|png|jpe?g|gif|webp)$', v, re.I) else ''
+info = {}
+for d in data:
+    x = INFO_ROWS.get(d['id'])
+    if not x or d['id'] in info: continue
+    info[d['id']] = {k: v for k, v in dict(
+        nat=x.get('Name (Native)', ''), en=x.get('Name (English)', ''), ab=x.get('Abbreviation', ''), logo=logo_url(x.get('Logo')),
+        ideo=x.get('Ideological Orientation', ''), eu=x.get('EU Integration Position', '').strip(), since=x.get('Political Activity Started', ''),
+        epg=x.get('European Parliament Group', ''), intl=x.get('International Party Federation', '').replace('*', '').strip(),
+        minority=x.get('Legally Recognized Minority Party', '') == 'Yes', sep=x.get('Separatist', '') == 'Yes', st=x.get('Status', '')).items() if v}
 M = json.load(open(MAP, encoding='utf-8'))
 countries = sorted({p['c'] for p in data})
 seats = {c: [sum(x[1] for p in data if p['c'] == c for x in [p['s'][j]] if x) for j in range(len(cols))] for c in countries}
@@ -133,7 +153,7 @@ shapes = ''.join(
     for s in sorted(M['shapes'], key=lambda s: -s['a']))
 for k, v in {'__W__': str(M['W']), '__H__': str(M['H']), '__PATHS__': shapes, '__MONTHS__': J(months),
              '__DATA__': J(data), '__ANCHORS__': J({c: M['anchors'][c] for c in countries}),
-             '__ISSUES__': J(issues), '__EUTOT__': J(eutot)}.items():
+             '__ISSUES__': J(issues), '__EUTOT__': J(eutot), '__INFO__': J(info)}.items():
     html = html.replace(k, v)
 # a full standalone page for GitHub Pages, reporting its height to an embedding iframe
 RESIZE = '<script>(function(){function s(){try{parent.postMessage({type:"party-timeline-height",height:document.documentElement.scrollHeight},"*")}catch(e){}}addEventListener("load",s);try{new ResizeObserver(s).observe(document.body)}catch(e){}})();</script>'
