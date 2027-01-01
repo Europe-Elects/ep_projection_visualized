@@ -33,6 +33,44 @@ cols.sort()
 if skipped: print('Columns ignored (not a month):', ', '.join(skipped))
 months = [f"{NAMES[mo-1]} {yr}" for yr, mo, _ in cols]
 
+# Europarty membership per party and month, from the party master sheet (data/europarty.tsv, optional).
+# A row counts from its "Europarty Start" up to (not including) the month of its "Europarty End"; if no dated row
+# covers a month, the undated row (the latest version first) is used. Parties without a Europarty are "unaffiliated".
+import os
+EP_ALIAS = {'pfe': 'Patriots.eu', 'patriots': 'Patriots.eu', '': 'unaffiliated', 'none': 'unaffiliated'}
+def ep_norm(v):
+    v = re.split(r'[;|,]', v or '')[0].strip()
+    return EP_ALIAS.get(v.lower(), v)
+def ep_date(t, end=False):
+    t = (t or '').strip()
+    m = re.match(r'^(\d{4})$', t)
+    if m: return (int(m.group(1)), 1)
+    m = re.match(r'^(\d{1,2})-(\d{1,2})-(\d{4})$', t) or None
+    if m: return (int(m.group(3)), int(m.group(2)))
+    m = re.match(r'^(\d{1,2})-(\d{4})$', t)
+    if m: return (int(m.group(2)), int(m.group(1)))
+    m = re.match(r'^(\d{4})-(\d{1,2})(?:-\d{1,2})?$', t)
+    if m: return (int(m.group(1)), int(m.group(2)))
+    return None
+EPDB = collections.defaultdict(list)
+_ep_path = os.path.join(os.path.dirname(os.path.abspath(SRC)), 'europarty.tsv')
+if os.path.exists(_ep_path):
+    _E = [l.rstrip('\r').split('\t') for l in open(_ep_path, encoding='utf-8').read().split('\n') if l.strip()]
+    _eh = _E[0]; _ei = {c: _eh.index(c) for c in _eh}
+    for r in _E[1:]:
+        r += [''] * (len(_eh) - len(r)); g = lambda c: r[_ei[c]].strip() if c in _ei else ''
+        EPDB[g('Europe Elects Entity ID')].append(dict(ep=ep_norm(g('Europarty Affiliation')), a=ep_date(g('Europarty Start')), b=ep_date(g('Europarty End')), latest=g('Latest') == 'Yes'))
+def europarty(pid, ym):
+    rows = EPDB.get(pid) or []
+    # a row with only an end date counts from the start; a row with only a start date runs on
+    dated = [x for x in rows if (x['a'] or x['b']) and (not x['a'] or x['a'] <= ym) and (not x['b'] or ym < x['b'])]
+    if dated: return max(dated, key=lambda x: x['a'] or (0, 0))['ep']
+    undated = [x for x in rows if not x['a'] and not x['b']]
+    pick = next((x for x in undated if x['latest']), undated[0] if undated else None)
+    return pick['ep'] if pick else 'unaffiliated'
+ID_COL = h.index('Europe Elects Entity ID') if 'Europe Elects Entity ID' in h else None
+ep_missing = set()
+
 # one record per party and group (country + name + group). A party whose seats are split across
 # two groups in the same month keeps both records, so no seats are lost; the party table merges them again.
 parties = collections.OrderedDict()
@@ -43,7 +81,8 @@ for r in R:
     if not country or not name:
         continue
     key = (country, name, group)
-    p = parties.setdefault(key, dict(c=country, n=name, prev=[], s=[[group, 0] for _ in cols]))
+    p = parties.setdefault(key, dict(c=country, n=name, prev=[], s=[[group, 0] for _ in cols], id=''))
+    if ID_COL is not None and r[ID_COL].strip() and not p['id']: p['id'] = r[ID_COL].strip()
     if r[0].strip() and r[0].strip() not in p['prev']: p['prev'].append(r[0].strip())
     for j, (_, _, ci) in enumerate(cols):
         v = r[ci].strip()
@@ -51,6 +90,11 @@ for r in R:
             try: p['s'][j][1] += int(float(v))
             except ValueError: pass
 data = [dict(c=p['c'], n=p['n'], prev=p['prev'], s=[[g, n] if n else 0 for g, n in p['s']]) for p in parties.values()]
+if EPDB:  # e: the party's Europarty in each month it has seats
+    for d, p in zip(data, parties.values()):
+        if p['id'] and p['id'] not in EPDB: ep_missing.add(f"{p['id']} {p['n']}")
+        d['e'] = [europarty(p['id'], (yr, mo)) if x else 0 for x, (yr, mo, _) in zip(d['s'], cols)]
+    if ep_missing: print('Europarty: IDs not in the master sheet (shown as unaffiliated):', ', '.join(sorted(ep_missing)))
 M = json.load(open(MAP, encoding='utf-8'))
 countries = sorted({p['c'] for p in data})
 seats = {c: [sum(x[1] for p in data if p['c'] == c for x in [p['s'][j]] if x) for j in range(len(cols))] for c in countries}

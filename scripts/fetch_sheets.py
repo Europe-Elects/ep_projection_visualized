@@ -2,7 +2,9 @@
   data/seats_party.tsv   per-party seats by month          (PROJECTION_SHEET_ID, first tab)
   data/seats_eu.tsv      EU-wide seats per group by month  (found by its header row, see below)
   site/history/*.csv     projection history for the page  (HISTORY_SHEET_ID)
+  data/europarty.tsv     Europarty membership per party    (PARTY_DB_SHEET_ID, parties tab; optional)
 Needs GOOGLE_TOKEN (google-github-actions/auth) and the PROJECTION_SHEET_ID and HISTORY_SHEET_ID repository secrets.
+PARTY_DB_SHEET_ID (the party master sheet) is optional: without it the page shows EP groups only.
 Every Sheet must be shared with ee-sheets-reader@project-6c08a079-4a01-46eb-aaf.iam.gserviceaccount.com (Viewer).
 """
 import csv, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
@@ -12,6 +14,9 @@ HISTORY_TABS = {'seats': '0', 'coalitions': '1928834079', 'share': '436173681'} 
 # Tabs found by name (the gid is only a fallback, e.g. if the tab is renamed). Never read a tab that isn't listed:
 # the history Sheet also holds tabs that must not be published.
 HISTORY_TABS_BY_NAME = {'vote': ('Popular Vote All Time', '1474674225')}
+# Party master sheet: only these columns are kept (and never published as a file); gid of the parties tab.
+PARTY_DB_TAB = '0'
+PARTY_DB_COLS = ['Europe Elects Entity ID', 'Entity Version ID', 'Europarty Affiliation', 'Europarty Start', 'Europarty End', 'Latest']
 # Header row of the EU-wide tab as it was last published (used to find the right tab in the Sheets).
 EU_HEADER = ["", "Far-right ESN", "Right-wing PfE (prev. ID, ENF, EAPN)", "National-conservative ECR", "Populist EFDD", "Centre-right EPP", "Liberal Renew Europe (prev. ALDE)", "Non Inscrits", "unaffiliated", "Centre-left S&D", "Greens/EFA", "Left Group (prev. GUE/NGL)"]
 
@@ -86,6 +91,20 @@ def main():
         with open(f'site/history/{name}.csv', 'w', newline='', encoding='utf-8') as f:
             csv.writer(f).writerows(rows)
         print(f'site/history/{name}.csv: {len(rows) - 1} rows')
+    db = os.environ.get('PARTY_DB_SHEET_ID', '').strip()
+    if not db:
+        print('warning: secret PARTY_DB_SHEET_ID is missing; the page shows EP groups only')
+    else:
+        try:
+            rows = by_gid(db, PARTY_DB_TAB)
+            head = [h.strip() for h in rows[0]]
+            idx = [head.index(c) if c in head else None for c in PARTY_DB_COLS]
+            if idx[0] is None or idx[2] is None: raise RuntimeError('no "Europe Elects Entity ID" or "Europarty Affiliation" column')
+            out = [PARTY_DB_COLS] + [[(r[i] if i is not None and i < len(r) else '') for i in idx] for r in rows[1:]]
+            write_tsv('data/europarty.tsv', [r for r in out if r[0].strip()])
+            print(f'data/europarty.tsv: {len(out) - 1} rows')
+        except RuntimeError as e:
+            print(f'warning: Europarty data skipped: {e}')
     for name, (title, gid) in HISTORY_TABS_BY_NAME.items():
         try:
             t = next((p['title'] for p in tabs(ids['HISTORY_SHEET_ID']) if p['title'].strip() == title), None)

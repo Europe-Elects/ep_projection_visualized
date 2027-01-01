@@ -65,7 +65,7 @@
   </section>
 
   <section class="latest eh-sec">
-    <div class="eh-head"><h2>Lead of one group over another</h2></div>
+    <div class="eh-head"><h2>Lead of one <span data-gw="group|Europarty"></span> over another</h2></div>
     <div class="card">
       <div class="eh-ctl">
         <select id="l-a" aria-label="Group"></select><span class="eh-lbl">over</span><select id="l-b" aria-label="Compared with"></select>
@@ -107,7 +107,7 @@
 const GID = { seats: "seats", coalitions: "coalitions", share: "share", vote: "vote" };
 const TERM_START = new Date(2024, 6, 1);            // July 2024
 const ELECTIONS = [["2014-05-25", "EP election 2014"], ["2019-05-26", "EP election 2019"], ["2024-06-09", "EP election 2024"]];
-const GROUPS = [ // key, label, colour, header pattern in the sheets
+const GROUPS_G = [ // key, label, colour, header pattern in the sheets
   ["ESN", "Far-right ESN", "#70463A", /far-?right|\besn\b/i],
   ["PfE", "Right-wing PfE", "#000000", /right-?wing|\bpfe\b|\bid\b|\benf\b/i],
   ["ECR", "National-conservative ECR", "#0000FF", /national-?conserv|\becr\b/i],
@@ -127,7 +127,8 @@ const ACCURACY = [
 ];
 
 /* ======================= Data ======================= */
-const G = Object.fromEntries(GROUPS.map(([k, l, c]) => [k, { k, l, c }]));
+let GROUPS = GROUPS_G;
+let G = Object.fromEntries(GROUPS.map(([k, l, c]) => [k, { k, l, c }]));
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 function parseCSV(text) {
   const rows = []; let row = [], f = "", q = false;
@@ -243,7 +244,7 @@ function seg(id, cb) { const el = document.getElementById(id); el.addEventListen
 
 /* ======================= Sections ======================= */
 const S = { period: "term", measure: "seats", stack: false, off: new Set(), lead: { a: "EPP", b: "S&D", period: "all", measure: "seats" }, maj: { period: "term", off: new Set(), custom: new Set() } };
-let SEATS, SHARE, COAL, VOTE;
+let SEATS, SHARE, COAL, VOTE, EPMODE = false, SAVED = null;
 const inPeriod = (p) => (d) => p === "all" || d.t >= TERM_START;
 
 function drawSeats() {
@@ -254,9 +255,10 @@ function drawSeats() {
   const ttl = document.getElementById("s-title"); if (ttl) ttl.textContent = S.measure === "vote" && VOTE ? "Popular vote over time" : "Seats over time";
   const note = document.getElementById("s-note"); if (note) note.textContent = S.measure === "vote" && VOTE
     ? "Monthly Europe Elects projections of the EU-wide popular vote per European Parliament group, from national polls. " + (S.stack ? "Dashed lines: European Parliament elections." : "Dashed red lines: European Parliament elections.")
+    : EPMODE ? "Monthly Europe Elects projections of seats per Europarty: the sum of the national party-level projections, with each party counted under its Europarty in that month. Available from July 2024."
     : "Monthly Europe Elects projections of seats per European Parliament group. " + (S.stack ? "Dashed lines: European Parliament elections." : "Dashed red lines: European Parliament elections.");
   // Stacked: the Left at the bottom to the right at the top, non-attached and unassigned seats in the middle (as on the rest of the page).
-  const STACK_ORDER = ["LEFT", "G/EFA", "S&D", "RE", "NI", "unaffiliated", "EPP", "ECR", "EFDD", "PfE", "ESN"];
+  const STACK_ORDER = EPMODE ? GROUPS.map((g) => g[0]) : ["LEFT", "G/EFA", "S&D", "RE", "NI", "unaffiliated", "EPP", "ECR", "EFDD", "PfE", "ESN"];
   const shown = keys.filter((k) => !S.off.has(k)), order = S.stack ? [...shown].sort((a, b) => STACK_ORDER.indexOf(a) - STACK_ORDER.indexOf(b)) : shown;
   lineChart(document.getElementById("c-seats"), { dates: rows.map((r) => r.t), stack: S.stack, yMax: S.stack && S.measure !== "seats" ? 100 : undefined,
     series: order.map((k) => ({ key: k, label: k === "unaffiliated" ? "Unaffil." : G[k].l, short: k, color: G[k].c, values: rows.map((r) => num(r.v[cols[k]])) })),
@@ -273,6 +275,7 @@ function drawLead() {
   document.getElementById("l-note").textContent = last == null ? "" : `Latest projection: ${G[a].l} ${last >= 0 ? "leads" : "trails"} ${G[b].l} by ${Math.abs(last)}${unit}. Above the line: ${G[a].l} ahead; below: ${G[b].l} ahead.`;
 }
 const COAL_COLORS = ["#2A9D8F", "#E9C46A", "#F4A261", "#264653", "#3399FF", "#70463A", "#C8202F", "#6A4C93", "#000000", "#0F7591", "#B5179E"];
+function coalitionMembersG(name) { const g0 = GROUPS; GROUPS = GROUPS_G; try { return coalitionMembers(name); } finally { GROUPS = g0; } }
 function coalitionMembers(name) { return name.split(/[-–+]/).map((p) => { const t = p.trim(); const g = GROUPS.find(([k, l, c, re]) => re.test(t) || k.toLowerCase() === t.toLowerCase() || (t === "RE" && k === "RE")); return g ? g[0] : null; }).filter(Boolean); }
 function drawMaj() {
   const rows = SEATS.rows.filter(inPeriod(S.maj.period)), cols = groupCols(SEATS.head);
@@ -302,7 +305,7 @@ function drawMaj() {
 function drawAccuracy() {
   const t = document.getElementById("eh-acc");
   // Hidden until every row names a known group (see ACCURACY in the settings).
-  const sec = t.closest("section"); const ready = ACCURACY.length && ACCURACY.every(([k]) => G[k]);
+  const sec = t.closest("section"); const ready = !EPMODE && ACCURACY.length && ACCURACY.every(([k]) => G[k]);
   if (sec) sec.hidden = !ready; if (!ready) return;
   t.innerHTML = `<tr><th>Group</th><th style="text-align:right">Europe Elects projection</th><th style="text-align:right">Difference</th></tr>` +
     ACCURACY.map(([k, p, d]) => { const g = G[k]; const bg = d === 0 ? "#fff" : d > 0 ? `rgba(250,140,0,${Math.min(.45, .08 + d * .06)})` : `rgba(42,93,176,${Math.min(.4, .08 - d * .05)})`;
@@ -323,6 +326,49 @@ document.getElementById("m-chips").addEventListener("click", (e) => { const b = 
 document.getElementById("m-custom").addEventListener("change", (e) => { if (!e.target.value) return; e.target.checked ? S.maj.custom.add(e.target.value) : S.maj.custom.delete(e.target.value); drawMaj(); });
 let rT; window.addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(drawAll, 150); });
 
+function fillLead() {
+  const cols = groupCols(SEATS.head), keys = GROUPS.map((g) => g[0]).filter((k) => k in cols && SEATS.rows.some((r) => num(r.v[cols[k]])));
+  ["l-a", "l-b"].forEach((id) => { document.getElementById(id).innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(G[k].l)}</option>`).join(""); });
+  if (!keys.includes(S.lead.a)) S.lead.a = keys[0]; if (!keys.includes(S.lead.b) || S.lead.b === S.lead.a) S.lead.b = keys.find((k) => k !== S.lead.a);
+  document.getElementById("l-a").value = S.lead.a; document.getElementById("l-b").value = S.lead.b;
+}
+// Europarty mode (switch at the top of every section, set by the seat page): the charts use the Europarty totals the
+// seat page computes from the national party-level projections (from July 2024; no popular vote, no coalitions sheet).
+function setEp(on) {
+  if (!SAVED || !window.EE_EP) return;
+  EPMODE = on;
+  if (on) {
+    const E = window.EE_EP, MI = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+    const keys = E.list.map((e) => e[0]).filter((k) => E.totals.some((t) => t[k]));
+    GROUPS = E.list.filter((e) => keys.includes(e[0])).map(([k, l, c]) => [k, l, c, new RegExp("^" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$")]);
+    const rows = E.months.map((mo, j) => { const [mn, yr] = mo.split(" "); return { t: new Date(+yr, MI[mn.slice(0, 3).toLowerCase()], 1), v: ["", ...keys.map((k) => String(E.totals[j][k] || 0))] }; });
+    const tot = E.totals.map((t) => Object.values(t).reduce((a, b) => a + b, 0));
+    SEATS = { head: ["", ...keys], rows, di: 0 };
+    SHARE = { head: ["", ...keys], rows: rows.map((r, j) => ({ t: r.t, v: ["", ...keys.map((k) => String(Math.round((E.totals[j][k] || 0) / tot[j] * 1000) / 10))] })), di: 0 };
+    VOTE = null;
+    // Majority options: the coalitions of the coalitions sheet, with each group replaced by its main Europarty(s)
+    const TO_EP = { "EPP": ["EPP"], "S&D": ["PES"], "RE": ["ALDE", "EDP"], "ECR": ["ECR"], "PfE": ["Patriots.eu"], "G/EFA": ["EGP", "EFA"], "LEFT": ["PEL", "ELA"], "ESN": ["ESN"] };
+    const seen = new Set(), coal = [];
+    (SAVED.COAL ? SAVED.COAL.head : []).forEach((h) => { const mem = coalitionMembersG(h.trim()); if (mem.length < 2) return;
+      const eps = [...new Set(mem.flatMap((k) => TO_EP[k] || []))].filter((k) => keys.includes(k)); const name = eps.join("-");
+      if (eps.length > 1 && !seen.has(name)) { seen.add(name); coal.push(eps); } });
+    COAL = coal.length ? { head: ["", ...coal.map((c) => c.join("-"))], rows: rows.map((r, j) => ({ t: r.t, v: ["", ...coal.map((c) => String(c.reduce((a, k) => a + (E.totals[j][k] || 0), 0)))] })), di: 0 } : null;
+    S.period = "term"; S.lead.period = "term"; S.maj.period = "term"; if (S.measure === "vote") S.measure = "seats"; if (S.lead.measure === "vote") S.lead.measure = "seats";
+    S.lead.a = "EPP"; S.lead.b = "PES";
+  } else {
+    GROUPS = GROUPS_G; ({ SEATS, SHARE, COAL, VOTE } = SAVED); S.lead.a = "EPP"; S.lead.b = "S&D";
+  }
+  G = Object.fromEntries(GROUPS.map(([k, l, c]) => [k, { k, l, c }]));
+  S.off.clear(); S.maj.off.clear(); S.maj.custom.clear();
+  // controls that only exist for EP groups: all-time history, popular vote, group presets, coalitions, accuracy
+  document.querySelectorAll('#s-period button[data-v="all"], #l-period button[data-v="all"], #m-period button[data-v="all"], #l-pre').forEach((b) => { b.hidden = on; });
+  document.querySelectorAll('#s-measure button[data-v="vote"], #l-measure button[data-v="vote"]').forEach((b) => { b.hidden = on || !SAVED.VOTE; });
+  const press = (id, v) => document.querySelectorAll(`#${id} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  press("s-period", S.period); press("l-period", S.lead.period); press("m-period", S.maj.period); press("s-measure", S.measure); press("l-measure", S.lead.measure);
+  const acc = document.getElementById("eh-acc"); if (acc && acc.closest("section")) acc.closest("section").dataset.ep = on ? "1" : "";
+  fillLead(); drawAll();
+}
+window.addEventListener("ee-mode", (e) => setEp(e.detail === "ep"));
 function drawAll() { if (!SEATS) return; drawSeats(); drawLead(); drawMaj(); drawAccuracy(); postHeight(); }
 function postHeight() {}
 
@@ -331,11 +377,10 @@ function postHeight() {}
     [SEATS, COAL, SHARE, VOTE] = await Promise.all([sheet(GID.seats), sheet(GID.coalitions).catch(() => null), sheet(GID.share).catch(() => null), sheet(GID.vote).catch(() => null)]);
     if (!VOTE) document.querySelectorAll('#s-measure button[data-v="vote"], #l-measure button[data-v="vote"]').forEach((b) => { b.hidden = true; });
     if (!SHARE) document.querySelectorAll('#s-measure button[data-v="share"], #l-measure button[data-v="share"]').forEach((b) => { b.hidden = true; });
-    const cols = groupCols(SEATS.head), keys = GROUPS.map((g) => g[0]).filter((k) => k in cols);
-    ["l-a", "l-b"].forEach((id) => { document.getElementById(id).innerHTML = keys.map((k) => `<option value="${esc(k)}">${esc(G[k].l)}</option>`).join(""); });
-    document.getElementById("l-a").value = S.lead.a; document.getElementById("l-b").value = S.lead.b;
+    SAVED = { SEATS, SHARE, COAL, VOTE };
+    fillLead();
     document.querySelector('#l-pre button').setAttribute("aria-pressed", "true");
-    drawAll();
+    if (window.EE_MODE && window.EE_MODE() === "ep") setEp(true); else drawAll();
   } catch (e) {
     document.getElementById("c-seats").innerHTML = `<div class="eh-status err">Couldn't load the projection history (${esc(e.message)}). Check that the sheet is shared as "Anyone with the link can view".</div>`;
   }

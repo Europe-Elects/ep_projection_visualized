@@ -125,6 +125,15 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 .lhead .mini button{background:transparent;color:#fff;border-color:rgba(255,255,255,.45)}
 .lhead .mini .mm{color:var(--yellow)}
 .panel .mini .mm{color:var(--navy)}
+/* EP group / Europarty switch, one in every section; all switches move together */
+.mode{display:inline-flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden}
+.mode button{border:0;border-left:1px solid var(--rule);border-radius:0;padding:3px 9px;font-size:12px}
+.mode button:first-child{border-left:0}
+.mode button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.lhead .mode,.eh-head .mode{border-color:rgba(255,255,255,.45)}
+.lhead .mode button,.eh-head .mode button{background:transparent;color:#fff}
+.lhead .mode button[aria-pressed="true"],.eh-head .mode button[aria-pressed="true"]{background:var(--yellow);color:#14213d}
+.eh-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.eh-head .mode{margin-left:auto}
 .hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 </style>
 
@@ -149,15 +158,15 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <section class="latest" aria-labelledby="h-latest">
     <div class="lhead"><h2 id="h-latest">Latest · <span id="lmonth"></span></h2></div>
-    <p class="sub">Projected seats per European Parliament group, EU-wide. Hover a bar for the figures.</p>
+    <p class="sub">Projected seats per <span data-gw="European Parliament group|Europarty"></span>, EU-wide<span data-gw="| (sum of the national party-level projections)"></span>. Hover a bar for the figures.</p>
     <div class="cards">
-      <div class="card"><h3>Projected seats by European Parliament group</h3><div class="bars" id="bseats"></div></div>
+      <div class="card"><h3>Projected seats by <span data-gw="European Parliament group|Europarty"></span></h3><div class="bars" id="bseats"></div></div>
       <div class="card"><h3>Change since the 2024 European Parliament election</h3><div class="bars" id="bchg"></div></div>
     </div>
   </section>
 
   <section class="panel" aria-labelledby="h-map">
-    <h2 id="h-map">By country · one dot = one seat · shading = largest group</h2>
+    <h2 id="h-map">By country · one dot = one seat · shading = largest <span data-gw="group|Europarty"></span></h2>
     <div class="mapbox"><svg id="map" viewBox="0 0 __W__ __H__" role="img" aria-label="Map of the EU member states with one dot per projected seat">__PATHS__</svg></div>
     <div class="legend" id="glegend"></div>
   </section>
@@ -170,7 +179,7 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
 
   <section class="panel" aria-labelledby="h-sm">
     <h2 id="h-sm">Each country over time</h2>
-    <p class="sub">Seats by group, <span id="sm-range">July 2024 to the latest month</span>, stacked from the Left at the bottom to the right at the top, with non-attached and unassigned seats in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
+    <p class="sub">Seats by <span data-gw="group|Europarty"></span>, <span id="sm-range">July 2024 to the latest month</span>, stacked from the Left at the bottom to the right at the top, with <span data-gw="non-attached and unassigned seats|unaffiliated seats and other Europarties"></span> in the middle. The dashed line marks the month on the slider. Click a country to see its parties.</p>
     <div class="sm" id="sm"></div>
   </section>
 
@@ -186,23 +195,41 @@ tr.tot td{font-weight:800;color:var(--fg);background:none}
     <div class="tbl"><table id="tbl"></table></div>
   </section>
 
-  <p class="foot">Each cell is a party's projected seats in that month, coloured by the group it is assigned to; a change of colour is a change of group. "unaffiliated" covers new parties not yet attributed to a group. Projections, not results.</p>
+  <p class="foot">Each cell is a party's projected seats in that month, coloured by the <span data-gw="group it is assigned to; a change of colour is a change of group. &quot;unaffiliated&quot; covers new parties not yet attributed to a group|Europarty it belongs to in that month (from the Europe Elects party database); &quot;unaffiliated&quot; means no Europarty"></span>. Projections, not results.</p>
 __HISTORY__
 </div>
 <div id="tip" hidden></div>
 
 <script>
 (function(){
-const MONTHS = __MONTHS__, P = __DATA__, ANCH = __ANCHORS__, ISSUES = __ISSUES__, W = __W__, H = __H__;
+const MONTHS = __MONTHS__, P_GRP = __DATA__, ANCH = __ANCHORS__, ISSUES = __ISSUES__, W = __W__, H = __H__;
 const NS = "http://www.w3.org/2000/svg";
 // political groups, left to right
-const G = [
+const GROUPS_LIST = [
 // Names carry the ideological marker used everywhere on the page (and in the history section).
   ["LEFT","The Left","#990000"],["G/EFA","Greens/EFA","#009900"],["S&D","Centre-left S&D","#FF0000"],
   ["RE","Liberal RE","#FFD700"],["EPP","Centre-right EPP","#3399FF"],["ECR","National-conservative ECR","#0000FF"],
   ["PfE","Right-wing PfE","#000000"],["ESN","Far-right ESN","#70463A"],["NI","Non-Inscrits","#8a7f99"],
   ["unaffiliated","unaffiliated","#b4b8c0"]];
-const GI = Object.fromEntries(G.map((g,i)=>[g[0],i]));
+// Europarties, left to right. Smaller ones are shown together as "Other Europarties" (the party-level views name them).
+const EUROPARTIES = [
+  ["PEL","Left PEL","#990000"],["ELA","Left ELA","#C2185B"],["EGP","Greens EGP","#009900"],["EFA","Regionalist EFA","#1A9E8F"],
+  ["PES","Centre-left PES","#FF0000"],["EDP","Centrist EDP","#F57C00"],["ALDE","Liberal ALDE","#FFD700"],
+  ["other","Other Europarties","#8a7f99"],["unaffiliated","unaffiliated","#b4b8c0"],
+  ["EPP","Centre-right EPP","#3399FF"],["ECR","National-conservative ECR","#0000FF"],["Patriots.eu","Right-wing Patriots.eu","#000000"],["ESN","Far-right ESN","#70463A"]];
+const EPK = new Set(EUROPARTIES.map(e=>e[0]));
+const epKey = e => EPK.has(e) ? e : (e ? "other" : "unaffiliated");
+// P with each month's seats under the party's Europarty; a party split across two groups becomes one record again.
+const P_EP = (()=>{ const by = new Map(), out = [];
+  P_GRP.forEach(p=>{ if(!p.e) return; const k = p.c+"\u0001"+p.n;
+    if(!by.has(k)){ const r = {c:p.c, n:p.n, prev:p.prev.slice(), s:MONTHS.map(()=>0), real:MONTHS.map(()=>"")}; by.set(k,r); out.push(r); }
+    const r = by.get(k);
+    p.s.forEach((x,j)=>{ if(!x) return; const e = epKey(p.e[j]); r.real[j] = p.e[j] || "unaffiliated";
+      r.s[j] = r.s[j] ? [r.s[j][0], r.s[j][1]+x[1]] : [e, x[1]]; }); });
+  return out; })();
+const HAS_EP = P_EP.length > 0;
+let MODE = "grp", G = GROUPS_LIST, P = P_GRP;
+let GI = Object.fromEntries(G.map((g,i)=>[g[0],i]));
 const col = g => (G[GI[g]]||[0,0,"#b4b8c0"])[2];
 const gname = g => (G[GI[g]]||[g,g])[1];
 const ink = hex => { const n=parseInt(hex.slice(1),16), r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b) > 150 ? "#14213d" : "#ffffff"; };
@@ -290,7 +317,7 @@ function table(){
   P.filter(p=>p.c===sel).forEach(p=>{
     if(!byName.has(p.n)) byName.set(p.n, {n:p.n, prev:[], cells:MONTHS.map(()=>[])});
     const R0 = byName.get(p.n); p.prev.forEach(x=>{ if(!R0.prev.includes(x)) R0.prev.push(x); });
-    p.s.forEach((x,j)=>{ if(x) R0.cells[j].push(x); });
+    p.s.forEach((x,j)=>{ if(x) R0.cells[j].push(p.real ? [x[0], x[1], p.real[j]] : x); });
   });
   const rows = [...byName.values()];
   const sum = c => c.reduce((a,x)=>a+x[1],0);
@@ -298,14 +325,14 @@ function table(){
   rows.sort((a,b)=>{ const A=last(a), B=last(b); return (B[0]-A[0]) || (B[1]-A[1]); });
   let h = `<thead><tr><th class="pn">Party</th>${MONTHS.map((mo,j)=>`<th class="${j===m?"cur":""}">${short(mo)}</th>`).join("")}</tr></thead><tbody>`;
   rows.forEach(r=>{
-    const groups = [...new Set(r.cells.flat().map(x=>x[0]))];
-    const sub = [groups.map(gname).join(" → "), ...r.prev].filter(Boolean).join(" · ");
+    const groups = [...new Set(r.cells.flat().map(x=>x[2] && x[2]!==x[0] && x[0]==="other" ? x[2] : gname(x[0])))];
+    const sub = [groups.join(" → "), ...r.prev].filter(Boolean).join(" · ");
     h += `<tr><td class="pn">${esc(r.n)}<small>${esc(sub)}</small></td>` + r.cells.map((c,j)=>{
       if(!c.length) return `<td class="e${j===m?" cur":""}"></td>`;
       const cs = c.slice().sort((a,b)=>b[1]-a[1]), tot = sum(cs), main = col(cs[0][0]);
       let bg = main;
       if(cs.length>1){ let acc=0; bg = "linear-gradient(90deg," + cs.map(x=>{ const a=acc/tot*100; acc+=x[1]; return `${col(x[0])} ${a.toFixed(0)}% ${(acc/tot*100).toFixed(0)}%`; }).join(",") + ")"; }
-      const tt = `${r.n} · ${MONTHS[j]}: ` + cs.map(x=>`${x[1]} ${gname(x[0])}`).join(" + ");
+      const tt = `${r.n} · ${MONTHS[j]}: ` + cs.map(x=>`${x[1]} ${gname(x[0])}${x[2] && x[2]!==x[0] ? " ("+x[2]+")" : ""}`).join(" + ");
       return `<td class="${j===m?"cur":""}" style="background:${bg};color:${ink(main)}" title="${esc(tt)}">${tot}</td>`;
     }).join("") + `</tr>`;
   });
@@ -322,11 +349,15 @@ mo.max = MONTHS.length-1; mo.value = m;
 // ---- option 2: small multiples, one stacked chart per country ----
 const SW=200, SH=84;
 // stacking order for these charts: non-attached and unassigned sit in the middle, between RE and EPP
-const SMO = ["LEFT","G/EFA","S&D","RE","NI","unaffiliated","EPP","ECR","PfE","ESN"].map(k=>GI[k]);
-const tiles = countries.map(c=>{
+let SMO, tiles;
+function buildTiles(){
+SMO = MODE==="ep" ? EUROPARTIES.map((e,i)=>i) : ["LEFT","G/EFA","S&D","RE","NI","unaffiliated","EPP","ECR","PfE","ESN"].map(k=>GI[k]);
+tiles = countries.map(c=>{
   const tot = MONTHS.map((_,j)=>{ const t=G.map(()=>0); P.forEach(p=>{ if(p.c===c && p.s[j]) t[GI[p.s[j][0]]]+=p.s[j][1]; }); return t; });
   return {c, tot, max: Math.max(...tot.map(t=>t.reduce((a,b)=>a+b,0)))};
 }).sort((a,b)=>b.max-a.max || a.c.localeCompare(b.c));
+}
+buildTiles();
 const smEl = document.getElementById("sm");
 function smallMultiples(){
   const X = j => SW*j/(MONTHS.length-1);
@@ -379,10 +410,18 @@ document.getElementById("chg").addEventListener("click", e=>{ const r=e.target.c
 
 // ---- latest: EU-wide seats and change since the 2024 election (EU-level totals) ----
 const EUT = __EUTOT__;
-const LBL = ["EPP","S&D","PfE","ECR","RE","LEFT","G/EFA","ESN","NI","unaffiliated"].map(k=>[k, gname(k)]);
-const BASE = EUT[MONTHS[0]] || {};
+let LBL, BASE;
+// EP groups: EU-level totals from the EU-wide sheet. Europarties: the sum of the national party-level projections.
+const sumBy = j => { const t = {}; P.forEach(p=>{ const x=p.s[j]; if(x) t[x[0]] = (t[x[0]]||0) + x[1]; }); return t; };
+function setLbl(){
+  if(MODE==="ep"){ const last = sumBy(MONTHS.length-1);
+    LBL = EUROPARTIES.map(e=>e[0]).filter(k=>MONTHS.some((_,j)=>sumBy(j)[k])).sort((a,b)=>((a==="other"||a==="unaffiliated")-(b==="other"||b==="unaffiliated")) || (last[b]||0)-(last[a]||0)).map(k=>[k, gname(k)]);
+    BASE = sumBy(0);
+  } else { LBL = ["EPP","S&D","PfE","ECR","RE","LEFT","G/EFA","ESN","NI","unaffiliated"].map(k=>[k, gname(k)]); BASE = EUT[MONTHS[0]] || {}; }
+}
+setLbl();
 function latest(){
-  const cur = EUT[MONTHS[m]];
+  const cur = MODE==="ep" ? sumBy(m) : EUT[MONTHS[m]];
   document.getElementById("lmonth").textContent = MONTHS[m];
   const bs = document.getElementById("bseats"), bc = document.getElementById("bchg");
   if(!cur){ bs.innerHTML = bc.innerHTML = `<p class="sub">No EU-wide totals for ${esc(MONTHS[m])}.</p>`; return; }
@@ -404,13 +443,13 @@ cf.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) ret
 const brkEl = document.getElementById("brk");
 brkEl.addEventListener("mousemove", e=>{ const s=e.target.closest(".seg"); if(!s){ tip.hidden=true; return; }
   const v=+s.dataset.v;
-  showTip(`<b>${esc(s.dataset.n)}</b><br>${esc(s.dataset.c)}<br><i style="background:${col(s.dataset.g)}"></i>${esc(gname(s.dataset.g))}: ${v} ${v===1?"seat":"seats"} · ${esc(MONTHS[m])}`, e.clientX, e.clientY); });
+  showTip(`<b>${esc(s.dataset.n)}</b><br>${esc(s.dataset.c)}<br><i style="background:${col(s.dataset.g)}"></i>${esc(gname(s.dataset.g))}${s.dataset.r?` (${esc(s.dataset.r)})`:""}: ${v} ${v===1?"seat":"seats"} · ${esc(MONTHS[m])}`, e.clientX, e.clientY); });
 brkEl.addEventListener("mouseleave", ()=>tip.hidden=true);
 function breakdown(){
   document.getElementById("bmonth").textContent = MONTHS[m];
   const by = new Map();
   P.forEach(p=>{ const x=p.s[m]; if(!x || (bfilter!=="All" && p.c!==bfilter)) return;
-    if(!by.has(x[0])) by.set(x[0], []); by.get(x[0]).push({n:p.n, c:p.c, v:x[1]}); });
+    if(!by.has(x[0])) by.set(x[0], []); by.get(x[0]).push({n:p.n, c:p.c, v:x[1], r:p.real ? p.real[m] : ""}); });
   const groups = [...by.entries()].map(([g,list])=>({g, list:list.sort((a,b)=>b.v-a.v || a.n.localeCompare(b.n)), tot:list.reduce((a,x)=>a+x.v,0)}))
     .sort((a,b)=>b.tot-a.tot || GI[a.g]-GI[b.g]);
   const el = document.getElementById("brk");
@@ -419,7 +458,7 @@ function breakdown(){
   el.innerHTML = groups.map(G2=>{
     const c = col(G2.g), fg = ink(c);
     return `<div class="grp"><span class="gn">${esc(gname(G2.g))}</span><div class="line"><div class="segs" style="width:calc((100% - 40px) * ${(G2.tot/max).toFixed(4)})">` +
-      G2.list.map(x=>`<span class="seg" style="flex:${x.v};background:${c};color:${fg}" data-n="${esc(x.n)}" data-c="${esc(x.c)}" data-v="${x.v}" data-g="${esc(G2.g)}">${x.v/max*el.clientWidth >= 38 ? `<span>${esc(x.n)}</span>` : ""}</span>`).join("") +
+      G2.list.map(x=>`<span class="seg" style="flex:${x.v};background:${c};color:${fg}" data-n="${esc(x.n)}" data-c="${esc(x.c)}" data-v="${x.v}" data-g="${esc(G2.g)}" data-r="${esc(x.r && x.r!==G2.g ? x.r : "")}">${x.v/max*el.clientWidth >= 38 ? `<span>${esc(x.n)}</span>` : ""}</span>`).join("") +
       `</div><span class="tot">${G2.tot}</span></div></div>`;
   }).join("");
 }
@@ -435,12 +474,30 @@ document.addEventListener("click", e=>{
   else if(e.target.closest(".mprev")){ stop(); if(m>0) setMonth(m-1); }
   else if(e.target.closest(".mnext")){ stop(); if(m<MONTHS.length-1) setMonth(m+1); }
 });
+// ---- EP groups / Europarties: one switch in every section, all in step ----
+const MODE_HTML = `<span class="mode" role="group" aria-label="Show seats by"><button type="button" data-mode="grp" aria-pressed="true">EP groups</button><button type="button" data-mode="ep" aria-pressed="false">Europarties</button></span>`;
+if(HAS_EP){
+  document.querySelectorAll(".lhead, .hrow, #eh .eh-head").forEach(h=>h.insertAdjacentHTML("beforeend", MODE_HTML));
+  { const r=document.querySelector('[aria-labelledby="h-cty"] .row2 h2'); r.insertAdjacentHTML("afterend", MODE_HTML); }
+}
+function gwSync(){ document.querySelectorAll("[data-gw]").forEach(el=>{ const [a,b] = el.dataset.gw.split("|"); el.textContent = MODE==="ep" ? b : a; }); }
+function setMode(md){
+  MODE = md; G = md==="ep" ? EUROPARTIES : GROUPS_LIST; P = md==="ep" ? P_EP : P_GRP; GI = Object.fromEntries(G.map((g,i)=>[g[0],i]));
+  document.querySelectorAll(".mode button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.mode===md));
+  buildTiles(); setLbl(); gwSync(); setMonth(m);
+  window.dispatchEvent(new CustomEvent("ee-mode", {detail: md}));
+}
+document.addEventListener("click", e=>{ const b=e.target.closest(".mode button"); if(b && b.dataset.mode!==MODE) setMode(b.dataset.mode); });
+// for the history charts: Europarty seats per month (sums of the national party-level projections)
+window.EE_EP = HAS_EP ? { months: MONTHS, list: EUROPARTIES, totals: MONTHS.map((_,j)=>{ const t={}; P_EP.forEach(p=>{ const x=p.s[j]; if(x) t[x[0]]=(t[x[0]]||0)+x[1]; }); return t; }) } : null;
+window.EE_MODE = () => MODE;
+gwSync();
 function miniSync(){ document.querySelectorAll(".mini .mm").forEach(x=>x.textContent=MONTHS[m]); document.querySelectorAll(".mplay").forEach(b=>b.textContent = timer ? "Pause" : "Play"); }
 
 function legend(){
   const t = G.map(()=>0); P.forEach(p=>{ const x=p.s[m]; if(x) t[GI[x[0]]] += x[1]; });
   document.getElementById("glegend").innerHTML = G.map((g,i)=>t[i] ? `<span><i style="background:${g[2]}"></i>${esc(g[1])}</span>` : "").join("") +
-    `<span style="flex-basis:100%">Country shading shows the group with the most seats there; stripes mark a tie.</span>`;
+    `<span style="flex-basis:100%">Country shading shows the ${MODE==="ep"?"Europarty":"group"} with the most seats there; stripes mark a tie.</span>`;
 }
 function setMonth(j){ m = j; mo.value = j; out.value = MONTHS[j]; mapPaint(); table(); legend(); smallMultiples(); change(); latest(); breakdown(); miniSync(); }
 mo.addEventListener("input", ()=>setMonth(+mo.value));
